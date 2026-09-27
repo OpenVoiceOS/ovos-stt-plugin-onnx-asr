@@ -8,7 +8,8 @@ This plugin enables OpenVoiceOS to use state-of-the-art ASR models exported to O
 
 ## Install
 
-To install the plugin, use `pip`. You also need to ensure the backend dependencies are installed.
+To install the plugin, use `pip`. This installs the ONNX runtime and the
+Hugging Face client the plugin needs to load a model.
 
 ```bash
 pip install ovos-stt-plugin-onnx-asr
@@ -94,7 +95,21 @@ the catalogue selectable, exactly as before the option existed.
 
 ### GPU acceleration
 
-To run on the GPU, install `onnxruntime-gpu` (in place of the default `onnxruntime`) with a matching CUDA/cuDNN runtime, then set `use_cuda`:
+To run on the GPU, replace `onnxruntime` with `onnxruntime-gpu`, with a
+matching CUDA/cuDNN runtime, then set `use_cuda`:
+
+```bash
+pip uninstall -y onnxruntime
+pip install onnxruntime-gpu
+```
+
+Remove `onnxruntime` first. Both packages install the same `onnxruntime`
+module, so the CPU one hides the GPU one and CUDA disappears without an
+error. Measured with 1.30.0: `onnxruntime-gpu` alone reports
+`['TensorrtExecutionProvider', 'CUDAExecutionProvider', 'CPUExecutionProvider']`,
+and with both installed the same call reports
+`['AzureExecutionProvider', 'CPUExecutionProvider']`. `use_cuda` then does
+nothing.
 
 ```json
 {

@@ -10,8 +10,10 @@ RUN useradd -m -u 1000 ovos
 WORKDIR /app
 COPY . /app
 
-# The onnxruntime extra is named here rather than in requirements.txt, so that
-# a GPU deployment can install onnxruntime-gpu against the same plugin. The
+# The extras are named here as well as in requirements.txt, so the image says
+# which runtime it holds. A GPU image replaces onnxruntime with
+# onnxruntime-gpu: it cannot hold both, because the CPU package hides the GPU
+# one and CUDA disappears with no error. The
 # server floor is explicit and is a prerelease: the last stable server pins
 # ovos-plugin-manager<1.0.0, which this plugin cannot satisfy, so an unpinned
 # name silently backtracks to a stub release that carries no dependencies at
