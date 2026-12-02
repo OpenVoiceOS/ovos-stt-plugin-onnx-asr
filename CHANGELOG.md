@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.2a2](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/0.6.2a2) (2026-12-02)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/0.6.2a1...0.6.2a2)
+
+**Merged pull requests:**
+
+- docs: match the README and docs to the code defaults [\#48](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/pull/48) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.6.2a1](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/0.6.2a1) (2026-12-02)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/0.6.1a2...0.6.2a1)
