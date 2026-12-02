@@ -1,8 +1,9 @@
 import os
+import time
 from collections import OrderedDict
 from contextlib import contextmanager
 from os.path import join
-from threading import RLock
+from threading import Lock, RLock
 from typing import List, Optional
 
 import numpy as np
@@ -19,6 +20,10 @@ from ovos_stt_plugin_onnxasr.defaults import (DEFAULT_CPU_MODEL, DEFAULT_MODEL,
                                               LANG_DEFAULTS, cpu_friendly_only,
                                               env_lang_defaults, is_cpu_friendly,
                                               quantization_for, resolve_model)
+
+
+# A model that failed to load is tried again after this many seconds.
+FAILED_MODEL_RETRY_SECONDS = 60
 
 
 class OnnxASR(STT):
@@ -70,7 +75,7 @@ class OnnxASR(STT):
         self._models = OrderedDict()
         # Model ids that failed to load. Kept so a broken or unreachable model
         # is not retried on every request for its language.
-        self._failed_models = set()
+        self._failed_models = {}  # model id -> time.monotonic() of the failure
         # Caps how many onnx-asr models stay resident at once. Each model is
         # multi-GB, and one gets loaded per language actually requested, so
         # an unbounded cache on a multi-language deployment grows without
@@ -94,6 +99,9 @@ class OnnxASR(STT):
         # The server answers requests from a threadpool; the cache is mutated
         # from every one of those threads.
         self._lock = RLock()
+        # one load at a time: a second first request for a model waits for
+        # the first load instead of racing it on the same download directory
+        self._load_lock = Lock()
         # the default model keeps loading eagerly so misconfiguration still
         # fails at startup rather than on the first request
         self.get_model(self.default_model_id)
@@ -199,9 +207,19 @@ class OnnxASR(STT):
         The server answers requests from a threadpool, so the cache is guarded
         by a lock and the loaded entry is returned directly. Reading it back
         out of the cache would race with another thread evicting it.
+        Loads are serialized, so concurrent first requests load a model once.
         """
         with self._lock:
             if model_id in self._models:
+                self._models.move_to_end(model_id)
+                return self._models[model_id]
+        with self._load_lock:
+            return self._load_entry(model_id)
+
+    def _load_entry(self, model_id: str):
+        """Load ``model_id`` into the cache. Call with ``_load_lock`` held."""
+        with self._lock:
+            if model_id in self._models:  # another thread loaded it while we waited
                 self._models.move_to_end(model_id)
                 return self._models[model_id]
             # Evict down to one free slot BEFORE loading. Loading first would
@@ -496,23 +514,33 @@ class OnnxASR(STT):
         default one instead. The substitution is logged at warning level, so
         it is visible rather than silent.
 
-        A failing model is remembered and not retried, otherwise every request
-        for that language pays the failure again. The default model itself has
-        nothing to fall back to, so its failure is raised.
+        A failing model is not retried for ``FAILED_MODEL_RETRY_SECONDS``,
+        otherwise every request for that language pays the failure again. After
+        that time the next request tries it again, so a transient error does
+        not lose the model until the process restarts. The default model itself
+        has nothing to fall back to, so its failure is raised.
         """
         candidates = [model_id]
         if self.default_model_id not in candidates:
             candidates.append(self.default_model_id)
 
         for candidate in candidates:
-            if candidate in self._failed_models:
+            failed_at = self._failed_models.get(candidate)
+            if failed_at is not None and \
+                    time.monotonic() - failed_at < FAILED_MODEL_RETRY_SECONDS:
                 continue
             try:
-                return self.get_model(candidate)
+                model = self.get_model(candidate)
             except Exception as err:
-                self._failed_models.add(candidate)
+                self._failed_models[candidate] = time.monotonic()
                 LOG.error(f"failed to load onnx-asr model '{candidate}' "
                           f"for language '{tag}': {err}")
+                continue
+            self._failed_models.pop(candidate, None)
+            if candidate != model_id:
+                LOG.warning(f"onnx-asr model '{model_id}' is unavailable, "
+                            f"serving language '{tag}' with '{candidate}'")
+            return model
 
         raise RuntimeError(
             f"no usable onnx-asr model for language '{tag}': "
