@@ -4,7 +4,7 @@ An OpenVoiceOS Speech-to-Text plugin backed by the lightweight [onnx-asr](https:
 
 ## Description
 
-This plugin enables OpenVoiceOS to use state-of-the-art ASR models exported to ONNX. It leverages the `onnx-asr` package which provides a unified interface for running various architectures (NeMo, Whisper, GigaAM, etc.) without heavy dependencies like PyTorch.
+This plugin enables OpenVoiceOS to use ASR models exported to ONNX. It uses the `onnx-asr` package which provides a unified interface for running various architectures (NeMo, Whisper, GigaAM, etc.) without heavy dependencies like PyTorch.
 
 ## Install
 
@@ -37,7 +37,7 @@ Configure the plugin in your `mycroft.conf` or user config.
 
 ### Per-language model resolution
 
-The plugin ships a built-in best-model-per-language registry (`defaults.LANG_DEFAULTS`, ~90 languages — dedicated fine-tunes from the [OpenVoiceOS/stt-asr-onnx](https://huggingface.co/collections/OpenVoiceOS/stt-asr-onnx) collection, with parakeet-tdt-0.6b-v3 and whisper-base as multilingual coverage). Whisper ONNX exports are supported like any other model. The model for a request's language resolves in this order, trying the full BCP-47 tag before the nearest usable tag at each level:
+The plugin ships a built-in best-model-per-language registry (`defaults.LANG_DEFAULTS`, the languages that it lists — dedicated fine-tunes from the [OpenVoiceOS/stt-asr-onnx](https://huggingface.co/collections/OpenVoiceOS/stt-asr-onnx) collection, with parakeet-tdt-0.6b-v3 and whisper-base as multilingual coverage). Whisper ONNX exports are supported like any other model. The model for a request's language resolves in this order, trying the full BCP-47 tag before the nearest usable tag at each level:
 
 1. `lang2model` in the plugin config
 2. `ONNX_ASR_DEFAULT_<LANG>` environment variables — underscores map to dashes, so `ONNX_ASR_DEFAULT_PT=...` sets `pt` and `ONNX_ASR_DEFAULT_PT_BR=...` sets `pt-BR` (handy for containers)
@@ -57,7 +57,7 @@ A registry model whose repository holds no quantized weights loads fp32, even wi
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `model` | `nemo-canary-1b-v2` | The model ID to load. Can be a specific alias (like `nemo-parakeet-tdt-0.6b-v3`) or a Hugging Face repo ID. Set it and it serves every language, ahead of the built-in registry; leave it unset for per-language routing. |
+| `model` | unset | The model ID to load. Can be a specific alias (like `nemo-parakeet-tdt-0.6b-v3`) or a Hugging Face repo ID. Set it and it serves every language, ahead of the built-in registry; leave it unset for per-language routing: the registry picks the model for each language, and a language that it does not list gets `nemo-canary-1b-v2` (`whisper-base` under `cpu_models_only`). |
 | `lang2model` | `{}` | Optional per-language routing map, e.g. `{"ru": "gigaam-v2-rnnt", "gl": "OpenVoiceOS/proxectonos-gl-conformer-ctc-large-onnx"}`. The model for a language loads lazily on the first request and stays cached in memory, so a single instance (or a single `ovos-stt-server` container) can serve every configured language with the best model for each. Unmapped languages fall back to `model`. |
 | `quantization` | `null` | Set to `"int8"` to load the quantized weights for faster, lower-memory CPU inference. Requires the repo to ship `*.int8.onnx` files; loading fails if they are absent, except for a model the built-in registry picked, which then loads fp32. int8 trades a small accuracy drop (typically a few WER points, less on larger models) for ~3-4x smaller models. |
 | `model_dir` | `<XDG data home>/ovos_stt_plugin_onnxasr` | Root directory for the model files, one plain directory per model. A download into it that was cut short is finished at the next start: the files that the download had started are fetched, from the same revision, and no file that is in the directory is touched. If they cannot be fetched (no network, a volume that the server cannot write to, another server that downloads into the directory), the load fails with the same error as before. A server holds `<model>.lock` next to the model's directory while it downloads into it. A directory that holds the files of another `quantization`, or that you filled by hand, also fails as before: give each `quantization` its own `model_dir`. |
@@ -166,7 +166,7 @@ a fairly consistent order. RTF = real-time factor on a mid-range desktop CPU
 | --- | --- | --- | --- | --- |
 | Speech-LLM | `speech-llm` (Qwen3-ASR, Canary-Qwen, Granite, Voxtral, AMALIA), `granite-nar` | 1–19 GB | RTF ~0.3–1.3 (int8); NAR variant ~0.3 fp32 | Best accuracy available. Use on a server with RAM to spare, or when transcription quality matters more than latency. The 9B models effectively need a GPU. |
 | Attention encoder-decoder | `nemo-conformer-aed` (Canary, Cohere Transcribe), Whisper large / `espnet-aed` | 1–8 GB | RTF ~0.2–0.9 (int8) | Strong accuracy with punctuation and casing. Good server default. Cohere Transcribe covers 14 languages at RTF ~0.19 int8. |
-| Conformer CTC / transducer | `nemo-conformer-ctc/rnnt/tdt` (Parakeet), GigaAM, Vosk | 0.1–2.5 GB | RTF ~0.05–0.3 | The practical sweet spot for assistants: fast, small, accurate for their languages. `nemo-parakeet-tdt-0.6b-v3` is the plugin default for good reason. |
+| Conformer CTC / transducer | `nemo-conformer-ctc/rnnt/tdt` (Parakeet), GigaAM, Vosk | 0.1–2.5 GB | RTF ~0.05–0.3 | The practical sweet spot for assistants: fast, small, accurate for their languages. `nemo-parakeet-tdt-0.6b-v3` is the registry model for many languages. |
 | Compact Whisper | whisper small/medium, distil, lite-whisper | 0.2–1 GB (int8) | RTF ~0.3–1.0 | Many language fine-tunes only exist as Whisper checkpoints. Use the fine-tune for your language when one exists. |
 | Tiny specialists | `sensevoice` (zh/en/ja/ko/yue), `moonshine` (en) | 60–950 MB | RTF ~0.02–0.04 | Fastest options by far. Use on constrained hardware (Raspberry Pi class) for their languages. |
 | wav2vec2 CTC / MMS | `wav2vec2-ctc`, `wav2vec2-adapters` (MMS, 1100+ languages) | ~1 GB int8 base | RTF ~0.15 | Lowest accuracy tier: character-level output, no punctuation or casing, narrow training domains. **But for hundreds of languages this is the only model that exists.** Something is better than nothing. |
