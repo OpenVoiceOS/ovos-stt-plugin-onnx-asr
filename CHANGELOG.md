@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.6.2a1](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/0.6.2a1) (2026-12-02)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/0.6.1a2...0.6.2a1)
+
+**Merged pull requests:**
+
+- fix: load a language model once under concurrency and retry a failed load [\#47](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/pull/47) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- fix: finish a model download that was cut short [\#46](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/pull/46) ([goldyfruit](https://github.com/goldyfruit))
+- feat: pad\_to\_seconds, one audio length for the CUDA execution provider [\#45](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/pull/45) ([goldyfruit](https://github.com/goldyfruit))
+
 ## [0.6.1a2](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/0.6.1a2) (2026-09-26)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/0.6.1a1...0.6.1a2)
