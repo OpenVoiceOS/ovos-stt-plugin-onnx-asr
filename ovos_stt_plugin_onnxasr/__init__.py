@@ -285,7 +285,7 @@ class OnnxASR(STT):
             decoder.prediction.embed.weight. Error: External data path
             escapes model directory.
 
-        22 of the 47 models this plugin's registry names ship ``.onnx_data``,
+        Many of the models that this plugin's registry names ship ``.onnx_data``,
         so this is most of the nemo and whisper-small fleet rather than one
         model. Measured in T-4461.
 
@@ -617,14 +617,3 @@ class OnnxASR(STT):
             **kwargs
         )
         return text
-
-if __name__ == "__main__":
-    b = OnnxASR({"lang": "en",
-                 "model": "nemo-canary-1b-v2",
-                 "quantization": "int8"})
-
-    eu = "/home/miro/PycharmProjects/ovos-stt-plugin-vosk/jfk.wav"
-    audio = AudioData.from_file(eu)
-
-    a = b.execute(audio, language="en")
-    print(a)

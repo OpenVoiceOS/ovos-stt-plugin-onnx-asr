@@ -23,7 +23,7 @@ transcription request format.
 
 | | |
 |---|---|
-| Base | `python:3.12-slim` |
+| Base | `python:3.14-slim` |
 | Python | this plugin (local checkout) + `ovos-stt-server` |
 | Port | `8080` |
 | User | non-root, uid `1000` (`ovos`) |
