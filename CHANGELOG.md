@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.0a1](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/1.0.0a1) (2026-12-03)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/0.6.2a2...1.0.0a1)
+
+**Breaking changes:**
+
+- fix\(deps\)!: declare the onnx-asr runtime, and package with pyproject [\#42](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/pull/42) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.6.2a2](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/0.6.2a2) (2026-12-02)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/0.6.2a1...0.6.2a2)
