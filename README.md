@@ -173,7 +173,7 @@ Before turning it on:
 The `model` option accepts either a built-in `onnx-asr` alias or any Hugging Face
 repo id whose `config.json` declares a supported `model_type` (NeMo
 Conformer/FastConformer with CTC, RNN-T, TDT or Canary/AED decoder, Whisper, Vosk,
-GigaAM, T-one or wav2vec2-CTC — plus, with the fork pin below: `speech-llm`,
+GigaAM, T-one or wav2vec2-CTC — plus the families the plugin carries: `speech-llm`,
 `espnet-ctc`/`espnet-aed`, `granite-nar`, `sensevoice`, `moonshine` and
 `wav2vec2-adapters`). Streaming and TTS checkpoints are not supported.
 
@@ -394,10 +394,10 @@ For the full list of built-in aliases and benchmarks, see the [onnx-asr reposito
 wav2vec2 and XLS-R CTC fine-tunes load by repo id with no extra setup. See
 [docs/models.md](docs/models.md).
 
-### Model families pending upstream support
+### Model families carried by the plugin
 
-The released `istupakov/onnx-asr` does not provide some model families used by
-our HF exports. Among them are **ESPnet E-Branchformer** (CTC and
+The released `onnx-asr` does not provide some model families used by our HF
+exports. Among them are **ESPnet E-Branchformer** (CTC and
 attention-decoder variants) and **Speech-LLM** (audio encoder + projector + causal
 LM, covers both plain Qwen3-ASR-style prompting and the SALM variant used by
 Canary-Qwen). The plugin carries copies of these families. It registers them with
@@ -405,7 +405,8 @@ the installed `onnx-asr` when the plugin is created, so no fork install is neede
 A family leaves the plugin once the released `onnx-asr` provides it.
 
 Pull requests on [TigreGotico/onnx-asr](https://github.com/TigreGotico/onnx-asr)
-that add these families, each with parity benchmarks and RTF numbers:
+(the fork the copies come from) that add these families, each with parity
+benchmarks and RTF numbers:
 
 * [TigreGotico/onnx-asr#3](https://github.com/TigreGotico/onnx-asr/pull/3) — speech-llm model family (Qwen3-ASR)
 * [TigreGotico/onnx-asr#4](https://github.com/TigreGotico/onnx-asr/pull/4) — ESPnet E-Branchformer models (espnet-ctc / espnet-aed) + w2v-BERT 2.0 preprocessor
