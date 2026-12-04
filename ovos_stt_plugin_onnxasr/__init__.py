@@ -7,7 +7,17 @@ from threading import Lock, RLock
 from typing import List, Optional
 
 import numpy as np
-import onnx_asr
+
+try:
+    import onnx_asr
+except ModuleNotFoundError as e:
+    if e.name != "onnxruntime":
+        raise
+    raise ImportError(
+        "onnxruntime is not installed. Install the plugin with the [cpu] extra, "
+        "or with the [gpu] extra for onnxruntime-gpu."
+    ) from e
+
 from ovos_plugin_manager.templates.stt import STT
 from ovos_spec_tools.language import standardize_lang
 from ovos_plugin_manager.utils.audio import AudioData

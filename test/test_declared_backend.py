@@ -12,9 +12,8 @@ unconditional. `onnxruntime` and `onnxruntime-gpu` both install the same
 land last on disk answers import requests: `get_available_providers()` can
 drop to `['AzureExecutionProvider', 'CPUExecutionProvider']` with no install
 order that is safe to rely on. A required `cpu` extra risks disabling CUDA on
-a GPU deployment, silently. A missing runtime instead names itself: the entry
-point raises `ModuleNotFoundError: No module named 'onnxruntime'` and
-`ovos-plugin-manager` logs it.
+a GPU deployment, silently. A missing runtime instead names its fix: the entry
+point raises `ImportError` with the `[cpu]` and `[gpu]` extras.
 
 The rest of the suite stubs `onnx_asr` in `conftest.py` and never loads a real
 model, so no other test can see a missing runtime. This one reads the
