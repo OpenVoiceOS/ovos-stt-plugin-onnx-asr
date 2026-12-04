@@ -394,37 +394,38 @@ For the full list of built-in aliases and benchmarks, see the [onnx-asr reposito
 wav2vec2 and XLS-R CTC fine-tunes load by repo id with no extra setup. See
 [docs/models.md](docs/models.md).
 
-### Fork model families (draft, pinned to a fork branch)
+### Model families pending upstream support
 
-`istupakov/onnx-asr` does not yet support three model families used by some of
-our HF exports: **ESPnet E-Branchformer** (CTC and attention-decoder variants)
-and **Speech-LLM** (audio encoder + projector + causal LM, covers both plain
-Qwen3-ASR-style prompting and the SALM variant used by Canary-Qwen). Until
-that lands upstream, this plugin can only load those repos against
-[TigreGotico/onnx-asr](https://github.com/TigreGotico/onnx-asr)'s `integration`
-branch.
+The released `istupakov/onnx-asr` does not provide some model families used by
+our HF exports. Among them are **ESPnet E-Branchformer** (CTC and
+attention-decoder variants) and **Speech-LLM** (audio encoder + projector + causal
+LM, covers both plain Qwen3-ASR-style prompting and the SALM variant used by
+Canary-Qwen). The plugin carries copies of these families. It registers them with
+the installed `onnx-asr` when the plugin is created, so no fork install is needed.
+A family leaves the plugin once the released `onnx-asr` provides it.
 
-Upstream tracking PRs (parity benchmarks and RTF numbers in each):
+Pull requests on [TigreGotico/onnx-asr](https://github.com/TigreGotico/onnx-asr)
+that add these families, each with parity benchmarks and RTF numbers:
 
-* [istupakov/onnx-asr#3](https://github.com/TigreGotico/onnx-asr/pull/3) — speech-llm model family (Qwen3-ASR)
-* [istupakov/onnx-asr#4](https://github.com/TigreGotico/onnx-asr/pull/4) — ESPnet E-Branchformer models (espnet-ctc / espnet-aed) + w2v-BERT 2.0 preprocessor
-* [istupakov/onnx-asr#5](https://github.com/TigreGotico/onnx-asr/pull/5) — SALM encoder shape for speech-llm (Canary-Qwen-2.5B)
+* [TigreGotico/onnx-asr#3](https://github.com/TigreGotico/onnx-asr/pull/3) — speech-llm model family (Qwen3-ASR)
+* [TigreGotico/onnx-asr#4](https://github.com/TigreGotico/onnx-asr/pull/4) — ESPnet E-Branchformer models (espnet-ctc / espnet-aed) + w2v-BERT 2.0 preprocessor
+* [TigreGotico/onnx-asr#5](https://github.com/TigreGotico/onnx-asr/pull/5) — SALM encoder shape for speech-llm (Canary-Qwen-2.5B)
 
 No plugin config changes are needed to use these models: set `model` to the
 HF repo id as usual, the model type comes from the repo's `config.json`. The
 plugin also passes a `language` hint to Speech-LLM models the same way it
 does for Whisper and Canary.
 
-| Model | Family | HF repo | Fork branch |
+| Model | Family | HF repo | Support |
 | --- | --- | --- | --- |
-| INESC-ID e-branchformer (European Portuguese), CTC | `espnet-ctc` | [OpenVoiceOS/inesc-id-ebranch-w2vbert2-ep-ctc-onnx](https://huggingface.co/OpenVoiceOS/inesc-id-ebranch-w2vbert2-ep-ctc-onnx) | `integration` |
-| INESC-ID e-branchformer (European Portuguese), attention decoder | `espnet-aed` | [OpenVoiceOS/inesc-id-ebranch-w2vbert2-ep-aed-onnx](https://huggingface.co/OpenVoiceOS/inesc-id-ebranch-w2vbert2-ep-aed-onnx) | `integration` |
-| Qwen3-ASR 0.6B | `speech-llm` | [OpenVoiceOS/qwen3-asr-0.6b-onnx](https://huggingface.co/OpenVoiceOS/qwen3-asr-0.6b-onnx) | `integration` |
-| Qwen3-ASR 1.7B | `speech-llm` | [OpenVoiceOS/qwen3-asr-1.7b-onnx](https://huggingface.co/OpenVoiceOS/qwen3-asr-1.7b-onnx) | `integration` |
-| Canary-Qwen 2.5B (SALM) | `speech-llm` | [OpenVoiceOS/canary-qwen-2.5b-onnx](https://huggingface.co/OpenVoiceOS/canary-qwen-2.5b-onnx) | `integration` (needs the SALM commit, included) |
-| Granite Speech 3.3 2B | `speech-llm` | [OpenVoiceOS/granite-speech-3.3-2b-onnx](https://huggingface.co/OpenVoiceOS/granite-speech-3.3-2b-onnx) | `integration` |
-| INESC-ID Whisper large-v3 (European Portuguese fine-tune) | Whisper | [OpenVoiceOS/inesc-id-whisperlv3-ft-ep-onnx](https://huggingface.co/OpenVoiceOS/inesc-id-whisperlv3-ft-ep-onnx) | none — Whisper is already supported |
-| Camões Whisper (Portuguese) | Whisper | [OpenVoiceOS/camoes-whisper-asr-onnx](https://huggingface.co/OpenVoiceOS/camoes-whisper-asr-onnx) | none — Whisper is already supported |
+| INESC-ID e-branchformer (European Portuguese), CTC | `espnet-ctc` | [OpenVoiceOS/inesc-id-ebranch-w2vbert2-ep-ctc-onnx](https://huggingface.co/OpenVoiceOS/inesc-id-ebranch-w2vbert2-ep-ctc-onnx) | Carried by the plugin |
+| INESC-ID e-branchformer (European Portuguese), attention decoder | `espnet-aed` | [OpenVoiceOS/inesc-id-ebranch-w2vbert2-ep-aed-onnx](https://huggingface.co/OpenVoiceOS/inesc-id-ebranch-w2vbert2-ep-aed-onnx) | Carried by the plugin |
+| Qwen3-ASR 0.6B | `speech-llm` | [OpenVoiceOS/qwen3-asr-0.6b-onnx](https://huggingface.co/OpenVoiceOS/qwen3-asr-0.6b-onnx) | Carried by the plugin |
+| Qwen3-ASR 1.7B | `speech-llm` | [OpenVoiceOS/qwen3-asr-1.7b-onnx](https://huggingface.co/OpenVoiceOS/qwen3-asr-1.7b-onnx) | Carried by the plugin |
+| Canary-Qwen 2.5B (SALM) | `speech-llm` | [OpenVoiceOS/canary-qwen-2.5b-onnx](https://huggingface.co/OpenVoiceOS/canary-qwen-2.5b-onnx) | Carried by the plugin |
+| Granite Speech 3.3 2B | `speech-llm` | [OpenVoiceOS/granite-speech-3.3-2b-onnx](https://huggingface.co/OpenVoiceOS/granite-speech-3.3-2b-onnx) | Carried by the plugin |
+| INESC-ID Whisper large-v3 (European Portuguese fine-tune) | Whisper | [OpenVoiceOS/inesc-id-whisperlv3-ft-ep-onnx](https://huggingface.co/OpenVoiceOS/inesc-id-whisperlv3-ft-ep-onnx) | Native in `onnx-asr` |
+| Camões Whisper (Portuguese) | Whisper | [OpenVoiceOS/camoes-whisper-asr-onnx](https://huggingface.co/OpenVoiceOS/camoes-whisper-asr-onnx) | Native in `onnx-asr` |
 
 ## Credits
 
