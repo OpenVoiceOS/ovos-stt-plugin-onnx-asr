@@ -28,9 +28,8 @@ dependencies = [
     # answers import requests, with no error either way. A required cpu extra
     # beside a gpu install risks ['AzureExecutionProvider',
     # 'CPUExecutionProvider'] with CUDA silently disabled. A missing runtime
-    # names itself: the entry point raises ModuleNotFoundError('onnxruntime'),
-    # ovos-plugin-manager logs it, and one extra fixes it. A hidden GPU never
-    # announces itself at all.
+    # names its fix: the entry point raises ImportError with the [cpu] and
+    # [gpu] extras. A hidden GPU never announces itself at all.
     "onnx_asr[hub]>=0.11.0",
     "ovos-spec-tools>=1.6.0a2,<2.0.0",
 ]
