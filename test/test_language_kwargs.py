@@ -66,12 +66,12 @@ class TestLanguageKwargs(unittest.TestCase):
         self.assertEqual(captured, {})
 
     def test_speech_llm_gets_language_only(self):
-        # SpeechLlm (Qwen3-ASR, SALM/Canary-Qwen) — fork model family, see README.
+        # SpeechLlm (Qwen3-ASR, SALM/Canary-Qwen) — vendored model family, see README.
         captured = self._run("SpeechLlm")
         self.assertEqual(captured, {"language": "es"})
 
     def test_wav2vec2_adapters_gets_language_only(self):
-        # Wav2Vec2Adapters (MMS shared-base + per-language adapter packs) — fork family.
+        # Wav2Vec2Adapters (MMS shared-base + per-language adapter packs) — vendored family.
         captured = self._run("Wav2Vec2Adapters")
         self.assertEqual(captured, {"language": "es"})
 
