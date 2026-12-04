@@ -402,9 +402,7 @@ and **Speech-LLM** (audio encoder + projector + causal LM, covers both plain
 Qwen3-ASR-style prompting and the SALM variant used by Canary-Qwen). Until
 that lands upstream, this plugin can only load those repos against
 [TigreGotico/onnx-asr](https://github.com/TigreGotico/onnx-asr)'s `integration`
-branch — see `requirements.txt`. This is why the PR that added this section
-stays a draft: a git ref in `install_requires` breaks PyPI publishing, so it
-must revert to a normal version floor once the upstream PRs merge and release.
+branch.
 
 Upstream tracking PRs (parity benchmarks and RTF numbers in each):
 
