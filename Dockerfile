@@ -10,8 +10,9 @@ RUN useradd -m -u 1000 ovos
 WORKDIR /app
 COPY . /app
 
-# The onnxruntime extra is named here rather than in requirements.txt, so that
-# a GPU deployment can install onnxruntime-gpu against the same plugin. The
+# The onnxruntime extra is named here rather than in a requirements file, because
+# the repo has none, so that a GPU deployment can install onnxruntime-gpu against
+# the same plugin. The
 # server floor is explicit and is a prerelease: the last stable server pins
 # ovos-plugin-manager<1.0.0, which this plugin cannot satisfy, so an unpinned
 # name silently backtracks to a stub release that carries no dependencies at
