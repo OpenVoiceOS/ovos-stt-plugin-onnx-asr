@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1a3](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/1.0.1a3) (2026-12-04)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/1.0.1a2...1.0.1a3)
+
+**Merged pull requests:**
+
+- docs: correct the heading of the model family section [\#54](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/pull/54) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.0.1a2](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/1.0.1a2) (2026-12-04)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/1.0.1a1...1.0.1a2)
