@@ -204,15 +204,30 @@ class OnnxASR(STT):
             return None
         return parsed
 
+    @staticmethod
+    def _model_sample_rate(model) -> int:
+        """
+        The sample rate onnx-asr resamples to for ``model``: its ASR backend's
+        ``_get_sample_rate()``, 16000 when the backend does not say (older
+        onnx-asr, a test double).
+        """
+        try:
+            return int(model.asr._get_sample_rate())
+        except (AttributeError, TypeError, ValueError):
+            return 16000
+
     def _mask_padded(self, model) -> None:
         """
         Make ``model`` pad every waveform it is given to the next multiple of
         ``mask_pad_to_seconds`` while passing the true lengths on, so the
         padding is masked rather than heard. Done once per loaded model: the
         onnx-asr adapter calls ``_recognize_batch(waveforms, lengths)`` for
-        every request, after resampling to 16 kHz.
+        every request, after resampling to the model's own rate (16 kHz for
+        most models, 8 kHz for T-One), so the step counts samples at that
+        rate and the pad is ``mask_pad_to_seconds`` of audio whatever the
+        model.
         """
-        step = round(self.mask_pad_to_seconds * 16000)
+        step = round(self.mask_pad_to_seconds * self._model_sample_rate(model))
         if step < 1 or getattr(model, "_ovos_mask_pad_step", None) == step:
             return
         original = getattr(model, "_recognize_batch", None)
