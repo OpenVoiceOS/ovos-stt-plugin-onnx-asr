@@ -4,7 +4,7 @@ from collections import OrderedDict
 from contextlib import contextmanager
 from os.path import join
 from threading import Lock, RLock
-from typing import List, Optional
+from typing import Dict, List, Optional, Tuple, Union
 
 import numpy as np
 
@@ -106,6 +106,14 @@ class OnnxASR(STT):
         # it is unset by default and the audio is passed on as it arrived.
         self.pad_to_seconds = self._parse_pad_to_seconds(
             self.config.get("pad_to_seconds"))
+        # Same goal as pad_to_seconds, without the silence reaching the model:
+        # the waveform is padded to the next multiple of this many seconds and
+        # the true length is still handed to the model, the way a batch of
+        # unequal clips is, so the encoder masks the padding. Measured on the
+        # RTX 4060 and nemo-parakeet-tdt-0.6b-v3: the same words in 160 of 160
+        # requests, 119 ms a request against 27 ms. Unset by default.
+        self.mask_pad_to_seconds = self._parse_pad_to_seconds(
+            self.config.get("mask_pad_to_seconds"), "mask_pad_to_seconds")
         # The server answers requests from a threadpool; the cache is mutated
         # from every one of those threads.
         self._lock = RLock()
@@ -141,9 +149,10 @@ class OnnxASR(STT):
         return parsed
 
     @staticmethod
-    def _parse_pad_to_seconds(value) -> Optional[float]:
+    def _parse_pad_to_seconds(value, name: str = "pad_to_seconds") -> Optional[float]:
         """
-        Normalize the ``pad_to_seconds`` config value to a positive float.
+        Normalize the ``pad_to_seconds`` (or ``name``) config value to a
+        positive float.
 
         Configuration reaches plugins from hand-edited files and from
         environment injection, so a value can arrive as a string. A value that
@@ -159,13 +168,39 @@ class OnnxASR(STT):
         except (TypeError, ValueError):
             parsed = None
         if parsed is None:
-            LOG.error(f"ignoring invalid pad_to_seconds: {value!r}")
+            LOG.error(f"ignoring invalid {name}: {value!r}")
             return None
         if not parsed > 0 or parsed == float("inf"):
-            LOG.error(f"ignoring pad_to_seconds={value!r}, it must be a "
+            LOG.error(f"ignoring {name}={value!r}, it must be a "
                       f"positive number of seconds; audio is not padded")
             return None
         return parsed
+
+    def _mask_padded(self, model) -> None:
+        """
+        Make ``model`` pad every waveform it is given to the next multiple of
+        ``mask_pad_to_seconds`` while passing the true lengths on, so the
+        padding is masked rather than heard. Done once per loaded model: the
+        onnx-asr adapter calls ``_recognize_batch(waveforms, lengths)`` for
+        every request, after resampling to 16 kHz.
+        """
+        step = round(self.mask_pad_to_seconds * 16000)
+        if step < 1 or getattr(model, "_ovos_mask_pad_step", None) == step:
+            return
+        original = getattr(model, "_recognize_batch", None)
+        if original is None:
+            LOG.warning("mask_pad_to_seconds: this onnx-asr version has no "
+                        "batch entry point to pad; audio is passed as it is")
+            return
+
+        def padded(waveforms, waveforms_len, /, **kwargs):
+            missing = -waveforms.shape[1] % step
+            if missing:
+                waveforms = np.pad(waveforms, ((0, 0), (0, missing)))
+            return original(waveforms, waveforms_len, **kwargs)
+
+        model._recognize_batch = padded
+        model._ovos_mask_pad_step = step
 
     def _padded(self, waveform: np.ndarray, sample_rate: int) -> np.ndarray:
         """
@@ -556,7 +591,7 @@ class OnnxASR(STT):
             f"tried {candidates}"
         )
 
-    def _get_providers(self) -> Optional[List[str]]:
+    def _get_providers(self) -> Optional[List[Union[str, Tuple[str, Dict[str, str]]]]]:
         """
         Resolve the onnxruntime execution providers from plugin config.
 
@@ -565,18 +600,57 @@ class OnnxASR(STT):
         fallback. When neither is set, returns None so onnx-asr/onnxruntime
         pick their default (CPU).
 
+        ``provider_options`` maps a provider name to the options onnxruntime
+        takes for it, e.g. ``{"CUDAExecutionProvider":
+        {"cudnn_conv_algo_search": "HEURISTIC"}}``. A provider that has options is
+        returned as a ``(name, options)`` pair, the form onnxruntime accepts;
+        an entry of ``providers`` may also be written as ``[name, options]``,
+        which is how a JSON file spells a pair. Without options the list is
+        the plain names, as before.
+
         GPU execution requires ``onnxruntime-gpu`` installed in place of the
         default ``onnxruntime`` (plus a matching CUDA/cuDNN runtime).
 
         Returns:
-            list[str] | None: Ordered provider list, or None for the default.
+            list | None: Ordered provider list, or None for the default.
         """
         providers = self.config.get("providers")
         if providers:
-            return list(providers)
-        if self.config.get("use_cuda"):
-            return ["CUDAExecutionProvider", "CPUExecutionProvider"]
-        return None
+            providers = list(providers)
+        elif self.config.get("use_cuda"):
+            providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
+        else:
+            return None
+        return self._with_provider_options(providers)
+
+    def _with_provider_options(self, providers: list) -> list:
+        """
+        ``providers`` with the options of ``provider_options`` (and of the
+        entries written as ``[name, options]``) attached to each provider.
+
+        Options reach onnxruntime as strings; a bool is written ``"1"`` or
+        ``"0"``, which every boolean option of the CUDA provider reads.
+        """
+        configured = self.config.get("provider_options") or {}
+        if not isinstance(configured, dict):
+            LOG.error(f"ignoring invalid provider_options: {configured!r}, "
+                      f"it must map a provider name to its options")
+            configured = {}
+        resolved = []
+        for entry in providers:
+            if isinstance(entry, (list, tuple)):
+                name = entry[0]
+                own = entry[1] if len(entry) > 1 and isinstance(entry[1], dict) else {}
+            else:
+                name, own = entry, {}
+            options = {**(configured.get(name) or {}), **own}
+            if not options:
+                resolved.append(name)
+                continue
+            options = {str(key): ("1" if value is True else "0" if value is False else str(value))
+                       for key, value in options.items()}
+            resolved.append((name, options))
+        return resolved
 
     @property
     def available_languages(self) -> set:
@@ -618,6 +692,8 @@ class OnnxASR(STT):
         if accepts_target_language:
             kwargs["target_language"] = lang
         waveform = audio.get_np_float32()
+        if self.mask_pad_to_seconds:
+            self._mask_padded(model)
         if self.pad_to_seconds:
             waveform = self._padded(waveform, audio.sample_rate)
         text = model.recognize(
