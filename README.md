@@ -209,7 +209,7 @@ Before turning it on:
 
 Measured in the same image and on the same GPU as above: a request whose length is new took a median 27 ms against 124 to 168 ms, a repeat 27 ms against 27 to 37 ms, and the transcript was identical in 36 of 36 requests through `ovos-stt-http-server` and in 160 of 160 in-process (80 commands, run twice, two orders); plain `pad_to_seconds: 4` was as fast but wrote 4 of 36 transcripts differently. On a Tesla P40 the shape change costs about 340 ms (a median 540 ms for a new length, 174 ms for a repeat); the same measurement with this option on the P40 is not in this README.
 
-- It wraps the loaded onnx-asr adapter's `_recognize_batch(waveforms, lengths)`, after resampling to 16 kHz; with an onnx-asr that has no such method it logs a warning and passes the audio as it arrived.
+- It wraps the loaded onnx-asr adapter's `_recognize_batch(waveforms, lengths)`, after resampling to the model's own rate (16 kHz for most models, 8 kHz for T-One), so `mask_pad_to_seconds` is seconds of audio for every model; with an onnx-asr that has no such method it logs a warning and passes the audio as it arrived.
 - Measured with `nemo-parakeet-tdt-0.6b-v3` only. A model whose encoder ignores the lengths would hear the padding; compare the words on your own clips first.
 - Audio longer than the length is padded to the next multiple, and the request after a request of another multiple pays once. It can be combined with `pad_to_seconds`, which pads first.
 

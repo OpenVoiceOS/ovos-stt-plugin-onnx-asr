@@ -27,8 +27,10 @@ def _audio(samples, sample_rate=16000):
 
 
 class TestMaskPadToSeconds(unittest.TestCase):
-    def _stt(self, **cfg):
+    def _stt(self, asr_rate=None, **cfg):
         adapter = FakeAdapter()
+        if asr_rate:
+            adapter.asr = type("Asr", (), {"_get_sample_rate": staticmethod(lambda: asr_rate)})()
         import onnx_asr
         previous = onnx_asr.load_model
         onnx_asr.load_model = MagicMock(return_value=adapter)
@@ -57,6 +59,19 @@ class TestMaskPadToSeconds(unittest.TestCase):
             stt.execute(_audio(samples), language="en")
         self.assertEqual({b[0].shape for b in adapter.batches}, {(1, 64000)})
         self.assertEqual([b[1].tolist()[0] for b in adapter.batches], [9000, 16000, 31999, 48000, 64000])
+
+    def test_an_8_khz_model_is_padded_to_the_same_seconds(self):
+        # T-One resamples to 8 kHz: 4 seconds are 32000 samples, not 64000.
+        stt, adapter = self._stt(asr_rate=8000, mask_pad_to_seconds=4)
+        stt.execute(_audio(8000, sample_rate=8000), language="en")
+        waveforms, lengths, _ = adapter.batches[0]
+        self.assertEqual(waveforms.shape, (1, 32000))
+        self.assertEqual(lengths.tolist(), [8000])
+
+    def test_a_16_khz_model_keeps_its_pad(self):
+        stt, adapter = self._stt(asr_rate=16000, mask_pad_to_seconds=4)
+        stt.execute(_audio(16000), language="en")
+        self.assertEqual(adapter.batches[0][0].shape, (1, 64000))
 
     def test_longer_audio_goes_to_the_next_multiple(self):
         stt, adapter = self._stt(mask_pad_to_seconds=4)
