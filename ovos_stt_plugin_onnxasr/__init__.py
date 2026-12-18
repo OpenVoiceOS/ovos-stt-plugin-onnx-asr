@@ -306,6 +306,27 @@ class OnnxASR(STT):
             xdg_data_home(), "ovos_stt_plugin_onnxasr")
         return join(root, model_id.replace("/", "--"))
 
+    def _session_options(self):
+        """
+        onnxruntime session options from the config, or None for its defaults.
+
+        ``low_memory: true`` is for devices with little memory (a Mycroft
+        Mark II or a Raspberry Pi with 2 GB). onnxruntime then does not keep
+        a second, prepacked copy of the weights, and does not hold on to the
+        memory of its largest run in an arena. Measured on a Mark II with
+        stt_en_fastconformer_hybrid_large_pc_onnx (int8): 366 MB without it,
+        231 MB with it, and recognition about as fast (0.5-1 s); whisper-base
+        (int8) 401 MB and 300 MB.
+        """
+        if not self.config.get("low_memory"):
+            return None
+        import onnxruntime as rt
+        options = rt.SessionOptions()
+        options.enable_cpu_mem_arena = False
+        options.enable_mem_pattern = False
+        options.add_session_config_entry("session.disable_prepacking", "1")
+        return options
+
     def _load(self, model_id: str, quantization: Optional[str],
               providers: Optional[List[str]]):
         """
@@ -331,11 +352,14 @@ class OnnxASR(STT):
         """
         directory = self._model_dir(model_id)
 
+        sess_options = self._session_options()
+
         def load():
             return onnx_asr.load_model(model_id,
                                        path=directory,
                                        quantization=quantization,
-                                       providers=providers)
+                                       providers=providers,
+                                       sess_options=sess_options)
 
         if not os.path.isdir(directory):
             # onnx-asr downloads it now. The lock tells a server that starts in
