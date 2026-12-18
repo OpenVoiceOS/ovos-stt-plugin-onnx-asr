@@ -112,9 +112,23 @@ class OnnxASR(STT):
         # one load at a time: a second first request for a model waits for
         # the first load instead of racing it on the same download directory
         self._load_lock = Lock()
-        # the default model keeps loading eagerly so misconfiguration still
-        # fails at startup rather than on the first request
-        self.get_model(self.default_model_id)
+        # the model of the language this instance will be asked for keeps
+        # loading eagerly, so misconfiguration still fails at startup rather
+        # than on the first request. It is the model that the first request
+        # in self.lang would get: with a `lang2model` entry for the language,
+        # loading the generic default instead would hold two models in memory
+        # from the first request on (on a 2 GB device, ~300 MB for nothing).
+        self.get_model(self._startup_model_id())
+
+    def _startup_model_id(self) -> str:
+        """The model the instance's own language resolves to, as execute() would."""
+        try:
+            return resolve_model(standardize_lang(self.lang), self.lang2model,
+                                 self.default_model_id,
+                                 configured_model=self.configured_model_id,
+                                 registry=self._lang_registry)
+        except Exception:
+            return self.default_model_id
 
     @staticmethod
     def _parse_max_loaded_models(value) -> Optional[int]:
