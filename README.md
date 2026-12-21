@@ -23,6 +23,12 @@ entry point cannot load: `ovos-plugin-manager` logs
 `Failed to load plugin entry point ...: No module named 'onnxruntime'` and
 answers `None`, so the STT module looks absent.
 
+The plugin supports `onnx-asr` 0.11 and 0.12 (`>=0.11.0,<0.13`). Version 0.13
+changed the resolver API that the extra model types use, so the dependency cap
+keeps a fresh install on 0.12. If 0.13 is already installed, the plugin loads
+the model types that `onnx-asr` provides itself, skips its extra model types,
+and logs a warning.
+
 To run this plugin as a standalone server in a container, see
 [docs/docker.md](docs/docker.md) and [docs/deployment.md](docs/deployment.md).
 For which model families load and how, see [docs/models.md](docs/models.md).

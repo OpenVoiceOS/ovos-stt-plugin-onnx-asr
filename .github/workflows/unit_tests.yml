@@ -29,3 +29,9 @@ jobs:
         # here rather than surfacing as an unrelated failure later.
         run: |
           pytest test/ -v
+      - name: Run unit tests against the onnx-asr 0.13 resolver API
+        # Normal installs resolve below 0.13. Force the unsupported release
+        # here to prove that registration skips instead of crashing at import.
+        run: |
+          pip install --force-reinstall --no-deps 'onnx-asr==0.13.0'
+          pytest test/ -v
