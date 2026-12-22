@@ -112,9 +112,37 @@ class OnnxASR(STT):
         # one load at a time: a second first request for a model waits for
         # the first load instead of racing it on the same download directory
         self._load_lock = Lock()
-        # the default model keeps loading eagerly so misconfiguration still
-        # fails at startup rather than on the first request
-        self.get_model(self.default_model_id)
+        self._load_startup_model()
+
+    def _load_startup_model(self):
+        """
+        Load the model that the first request in ``self.lang`` gets.
+
+        Loading the default model instead would hold two models in memory from
+        that request on, wherever the language has a model of its own (on a
+        2 GB device, ~300 MB for nothing).
+
+        When that model cannot be loaded, the default one is, as for a request
+        (see ``_load_with_fallback``). A default model that cannot be loaded
+        raises its own error, so misconfiguration fails at startup.
+        """
+        model_id = self._resolve(self.lang)
+        try:
+            self.get_model(model_id)
+        except Exception as err:
+            if model_id == self.default_model_id:
+                raise
+            self._failed_models[model_id] = time.monotonic()
+            LOG.error(f"failed to load onnx-asr model '{model_id}' for "
+                      f"language '{self.lang}' at startup: {err}; loading "
+                      f"'{self.default_model_id}'")
+            self.get_model(self.default_model_id)
+
+    def _resolve(self, tag: str) -> str:
+        """The id of the model that serves ``tag``."""
+        return resolve_model(tag, self.lang2model, self.default_model_id,
+                             configured_model=self.configured_model_id,
+                             registry=self._lang_registry)
 
     @staticmethod
     def _parse_max_loaded_models(value) -> Optional[int]:
@@ -620,9 +648,7 @@ class OnnxASR(STT):
             transcription (str): Final recognized text for the processed audio.
         """
         tag = standardize_lang(language or self.lang)
-        model_id = resolve_model(tag, self.lang2model, self.default_model_id,
-                                 configured_model=self.configured_model_id,
-                                 registry=self._lang_registry)
+        model_id = self._resolve(tag)
         # onnx-asr models use bare ISO 639-1 codes ("en"); OVOS hands us full
         # BCP-47 tags ("en-US"), which raise KeyError inside the decoders. The
         # tag is standardized above, so the subtag is separated by a hyphen

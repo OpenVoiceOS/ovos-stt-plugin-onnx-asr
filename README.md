@@ -64,7 +64,7 @@ Language tags are compared as OVOS-INTENT-2 §2 specifies, via [`ovos-spec-tools
 
 A configured `model` serves every language, because it is your instruction and a registry entry is only the best guess for a language you said nothing about. To let the registry pick per language, leave `model` unset and name exceptions in `lang2model`.
 
-Models load lazily on the first request for their language and stay cached in memory, so a single instance (or one `ovos-stt-server` container) serves every language with the best available model.
+The model for the plugin's own language (`lang`) loads at startup. If it cannot be loaded, the plugin logs the error and starts with `model`, or with the model of step 5 when `model` is unset. The other models load lazily on the first request for their language. All of them stay cached in memory, so a single instance (or one `ovos-stt-server` container) serves every language with the best available model.
 
 A registry model whose repository holds no quantized weights loads fp32, even with `quantization` set, so that setting cannot take a language away. A model directory that holds only the fp32 files of a model also loads fp32, with a warning in the log. The fp32 files need more memory than the int8 files: the Portuguese encoder file is 2.5 GB in fp32 and 0.9 GB in int8. Remove that directory to download the quantized files.
 
