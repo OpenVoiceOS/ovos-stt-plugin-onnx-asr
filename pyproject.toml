@@ -35,7 +35,7 @@ dependencies = [
     # model types against the old internals, so the dependency is capped below
     # 0.13 until they support the new API. Without the cap a fresh install
     # resolves 0.13 and the plugin crashes at import.
-    "onnx_asr[hub]>=0.11.0,<0.13",
+    "onnx_asr[hub]>=0.13,<0.14",
     "ovos-spec-tools>=1.6.0a2,<2.0.0",
 ]
 
