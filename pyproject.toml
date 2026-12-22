@@ -46,7 +46,7 @@ cpu = [
     "onnx_asr[cpu]>=0.11.0,<0.13",
 ]
 gpu = [
-    "onnx_asr[gpu]>=0.11.0,<0.13",
+    "onnx_asr[gpu]>=0.13,<0.14",
 ]
 test = [
     "pytest",
