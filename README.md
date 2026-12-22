@@ -78,7 +78,9 @@ A registry model whose repository holds no quantized weights loads fp32, even wi
 | `model_dir` | `<XDG data home>/ovos_stt_plugin_onnxasr` | Root directory for the model files, one plain directory per model. A download into it that was cut short is finished at the next start: the files that the download had started are fetched, from the same revision, and no file that is in the directory is touched. If they cannot be fetched (no network, a volume that the server cannot write to, another server that downloads into the directory), the load fails with the same error as before. A server holds `<model>.lock` next to the model's directory while it downloads into it. A directory that holds only fp32 files loads them, with a warning, when `quantization` asks for others. A directory that holds only quantized files fails when `quantization` is unset or names another variant, and nothing is downloaded into a directory that you filled by hand: give each `quantization` its own `model_dir`. |
 | `use_cuda` | `false` | Run on the GPU via the CUDA execution provider (with a CPU fallback). |
 | `providers` | `null` | Explicit list of onnxruntime execution providers, e.g. `["CUDAExecutionProvider", "CPUExecutionProvider"]` or `["TensorrtExecutionProvider"]`. Takes precedence over `use_cuda`. |
+| `provider_options` | `null` | Options for the execution providers, as a map from provider name to its onnxruntime options, e.g. `{"CUDAExecutionProvider": {"cudnn_conv_algo_search": "HEURISTIC"}}`. Applies to the providers that `providers` or `use_cuda` select. A bool is passed as `"1"` or `"0"`. An entry of `providers` may also be a `[name, options]` pair. See below. |
 | `pad_to_seconds` | `null` | Pad each request's audio with silence up to the next multiple of this many seconds, e.g. `4`, so that most requests reach the model with the same length. For the CUDA execution provider. See below. |
+| `mask_pad_to_seconds` | `null` | Pad each request's waveform up to the next multiple of this many seconds, e.g. `4`, and still give the model the true length, so most requests have one shape on the GPU and the model does not hear the padding. See below. |
 | `cpu_models_only` | `false` | Restrict model selection to models practical on CPU-only hardware. See below. |
 
 ### CPU-only deployments
@@ -144,6 +146,25 @@ answers
 
 For finer control (e.g. TensorRT) set `providers` directly; it overrides `use_cuda`.
 
+#### Provider options: `cudnn_conv_algo_search`
+
+onnxruntime's CUDA provider benchmarks every cuDNN convolution algorithm (`cudnn_conv_algo_search`: `EXHAUSTIVE`, its default) each time a request's audio is not as long as the one before it. A Parakeet or Canary encoder is mostly convolutions and voice commands all differ in length, so a server pays for that search on nearly every request. `provider_options` passes options to a provider; `HEURISTIC` asks cuDNN for its pick instead of timing them all:
+
+```json
+{
+  "stt": {
+    "module": "ovos-stt-plugin-onnx-asr",
+    "ovos-stt-plugin-onnx-asr": {
+      "model": "nemo-parakeet-tdt-0.6b-v3",
+      "use_cuda": true,
+      "provider_options": {"CUDAExecutionProvider": {"cudnn_conv_algo_search": "HEURISTIC"}}
+    }
+  }
+}
+```
+
+Measured with `nemo-parakeet-tdt-0.6b-v3` (fp32) in the `ovos-stt-server-onnx-asr-cuda` image (onnxruntime-gpu 1.29.0, CUDA 12.9, cuDNN 9.10) through `ovos-stt-http-server`, on a GeForce RTX 4060 Laptop GPU shared with other jobs: 36 made-up commands of 1.6 to 4.6 s in six languages, a length not asked before each time. Median request with the default: 124 to 168 ms in two runs; with `HEURISTIC` 102 ms in one and 131 ms against 119 ms in an in-process run, so there was **no steady gain**; the transcript was identical in 36 of 36 requests. `DEFAULT` took 562 ms. `HEURISTIC` does not change what the model computes, only which kernel runs the convolution, so it moves no digit or punctuation, but it is only worth keeping where you measure a gain on your own GPU. For a steady gain use `mask_pad_to_seconds` below.
+
 #### Steady response times on the GPU
 
 With the CUDA execution provider, a request whose audio is not as long as the request before it takes longer: onnxruntime sets the model's convolutions up again for the new length. Voice commands all differ in length, so a server pays this on nearly every request. `pad_to_seconds` pads each request's audio with silence up to the next multiple of the given length, which gives most requests the same one:
@@ -170,9 +191,33 @@ Measured with `nemo-parakeet-tdt-0.6b-v3` on a Tesla P40 (onnxruntime-gpu 1.29.0
 
 Before turning it on:
 
+- Prefer `mask_pad_to_seconds` (next section): it gives the same speed without the silence reaching the model.
 - Pick a length most of your requests fit in. Audio longer than it is padded to the next multiple, and a request of another length is slow once more, as is the request after it.
 - The silence can change what a model writes. `nemo-parakeet-tdt-0.6b-v3` recognised the same words in 18 of 18 whole commands with and without it, but wrote 4 of them differently ("ten minutes" became "10 minutes") and moved punctuation or capitals in 2 more.
 - It was measured on the CUDA provider and with this one model only. On CPU, longer audio is more work, so leave it unset there unless you measure a gain.
+
+#### Steady response times without changing the words: `mask_pad_to_seconds`
+
+`mask_pad_to_seconds` pads each request's waveform to the next multiple of the given length but hands the model the true length, the way a batch of clips of unequal length is handled, so the encoder masks the padding instead of hearing silence:
+
+```json
+{
+  "stt": {
+    "module": "ovos-stt-plugin-onnx-asr",
+    "ovos-stt-plugin-onnx-asr": {
+      "model": "nemo-parakeet-tdt-0.6b-v3",
+      "use_cuda": true,
+      "mask_pad_to_seconds": 4
+    }
+  }
+}
+```
+
+Measured in the same image and on the same GPU as above: a request whose length is new took a median 27 ms against 124 to 168 ms, a repeat 27 ms against 27 to 37 ms, and the transcript was identical in 36 of 36 requests through `ovos-stt-http-server` and in 160 of 160 in-process (80 commands, run twice, two orders); plain `pad_to_seconds: 4` was as fast but wrote 4 of 36 transcripts differently. On a Tesla P40 the shape change costs about 340 ms (a median 540 ms for a new length, 174 ms for a repeat); the same measurement with this option on the P40 is not in this README.
+
+- It wraps the loaded onnx-asr adapter's `_recognize_batch(waveforms, lengths)`, after resampling to the model's own rate (16 kHz for most models, 8 kHz for T-One), so `mask_pad_to_seconds` is seconds of audio for every model; with an onnx-asr that has no such method it logs a warning and passes the audio as it arrived.
+- Measured with `nemo-parakeet-tdt-0.6b-v3` only. A model whose encoder ignores the lengths would hear the padding; compare the words on your own clips first.
+- Audio longer than the length is padded to the next multiple, and the request after a request of another multiple pays once. It can be combined with `pad_to_seconds`, which pads first.
 
 ## Supported Models
 
