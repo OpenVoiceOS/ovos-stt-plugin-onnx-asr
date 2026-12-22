@@ -112,4 +112,6 @@ behaviour it had.
 
 If the internals of `onnx-asr` change and the plugin cannot add its model types,
 the plugin writes a warning and continues. Model types native to `onnx-asr` keep
-working. The other model types do not load.
+working. The other model types do not load. This is the behaviour with
+`onnx-asr` 0.13; the dependency cap below 0.13 keeps fresh installs on the
+resolver API that the extra model types support.

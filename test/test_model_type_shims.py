@@ -443,6 +443,26 @@ class TestResolverApiDrift(_FakeOnnxAsrTestCase):
 
         self.assertIs(loader.create_asr_resolver, create_asr_resolver)
 
+    def test_a_loader_without_resolver_is_left_untouched(self):
+        """onnx-asr 0.13 moved ``Resolver`` out of the loader module.
+
+        The capture cannot run there, so registration must skip as a whole,
+        as the module docstring promises, instead of raising AttributeError
+        and breaking the plugin import.
+        """
+        loader = _install_fake_onnx_asr()
+        del loader.Resolver
+
+        def create_asr_resolver(model=None, local_dir=None, *, offline=None):
+            return ("resolver", model)
+
+        loader.create_asr_resolver = create_asr_resolver
+        from ovos_stt_plugin_onnxasr._shims import ensure_model_types
+
+        ensure_model_types()
+
+        self.assertIs(loader.create_asr_resolver, create_asr_resolver)
+
 
 class TestW2vBertPreprocessor(_FakeOnnxAsrTestCase):
     def test_manager_builds_the_w2vbert_preprocessor(self):

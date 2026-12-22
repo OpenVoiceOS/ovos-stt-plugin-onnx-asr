@@ -23,6 +23,12 @@ entry point cannot load: `ovos-plugin-manager` logs
 `Failed to load plugin entry point ...: No module named 'onnxruntime'` and
 answers `None`, so the STT module looks absent.
 
+The plugin supports `onnx-asr` 0.11 and 0.12 (`>=0.11.0,<0.13`). Version 0.13
+changed the resolver API that the extra model types use, so the dependency cap
+keeps a fresh install on 0.12. If 0.13 is already installed, the plugin loads
+the model types that `onnx-asr` provides itself, skips its extra model types,
+and logs a warning.
+
 To run this plugin as a standalone server in a container, see
 [docs/docker.md](docs/docker.md) and [docs/deployment.md](docs/deployment.md).
 For which model families load and how, see [docs/models.md](docs/models.md).
@@ -60,7 +66,7 @@ A configured `model` serves every language, because it is your instruction and a
 
 Models load lazily on the first request for their language and stay cached in memory, so a single instance (or one `ovos-stt-server` container) serves every language with the best available model.
 
-A registry model whose repository holds no quantized weights loads fp32, even with `quantization` set, so that setting cannot take a language away.
+A registry model whose repository holds no quantized weights loads fp32, even with `quantization` set, so that setting cannot take a language away. A model directory that holds only the fp32 files of a model also loads fp32, with a warning in the log. The fp32 files need more memory than the int8 files: the Portuguese encoder file is 2.5 GB in fp32 and 0.9 GB in int8. Remove that directory to download the quantized files.
 
 ### Configuration Options
 
@@ -68,8 +74,8 @@ A registry model whose repository holds no quantized weights loads fp32, even wi
 | --- | --- | --- |
 | `model` | unset | The model ID to load. Can be a specific alias (like `nemo-parakeet-tdt-0.6b-v3`) or a Hugging Face repo ID. Set it and it serves every language, ahead of the built-in registry; leave it unset for per-language routing: the registry picks the model for each language, and a language that it does not list gets `nemo-canary-1b-v2` (`whisper-base` under `cpu_models_only`). |
 | `lang2model` | `{}` | Optional per-language routing map, e.g. `{"ru": "gigaam-v2-rnnt", "gl": "OpenVoiceOS/proxectonos-gl-conformer-ctc-large-onnx"}`. The model for a language loads lazily on the first request and stays cached in memory, so a single instance (or a single `ovos-stt-server` container) can serve every configured language with the best model for each. Unmapped languages fall back to `model`. |
-| `quantization` | `null` | Set to `"int8"` to load the quantized weights for faster, lower-memory CPU inference. Requires the repo to ship `*.int8.onnx` files; loading fails if they are absent, except for a model the built-in registry picked, which then loads fp32. int8 trades a small accuracy drop (typically a few WER points, less on larger models) for ~3-4x smaller models. |
-| `model_dir` | `<XDG data home>/ovos_stt_plugin_onnxasr` | Root directory for the model files, one plain directory per model. A download into it that was cut short is finished at the next start: the files that the download had started are fetched, from the same revision, and no file that is in the directory is touched. If they cannot be fetched (no network, a volume that the server cannot write to, another server that downloads into the directory), the load fails with the same error as before. A server holds `<model>.lock` next to the model's directory while it downloads into it. A directory that holds the files of another `quantization`, or that you filled by hand, also fails as before: give each `quantization` its own `model_dir`. |
+| `quantization` | `null` | Set to `"int8"` to load the quantized weights for faster, lower-memory CPU inference. Requires the repo to ship `*.int8.onnx` files; loading fails if they are absent, except for a model that the registry knows to be fp32-only, and for a model directory that already holds the fp32 files: both load fp32. int8 trades a small accuracy drop (typically a few WER points, less on larger models) for ~3-4x smaller models. |
+| `model_dir` | `<XDG data home>/ovos_stt_plugin_onnxasr` | Root directory for the model files, one plain directory per model. A download into it that was cut short is finished at the next start: the files that the download had started are fetched, from the same revision, and no file that is in the directory is touched. If they cannot be fetched (no network, a volume that the server cannot write to, another server that downloads into the directory), the load fails with the same error as before. A server holds `<model>.lock` next to the model's directory while it downloads into it. A directory that holds only fp32 files loads them, with a warning, when `quantization` asks for others. A directory that holds only quantized files fails when `quantization` is unset or names another variant, and nothing is downloaded into a directory that you filled by hand: give each `quantization` its own `model_dir`. |
 | `use_cuda` | `false` | Run on the GPU via the CUDA execution provider (with a CPU fallback). |
 | `providers` | `null` | Explicit list of onnxruntime execution providers, e.g. `["CUDAExecutionProvider", "CPUExecutionProvider"]` or `["TensorrtExecutionProvider"]`. Takes precedence over `use_cuda`. |
 | `pad_to_seconds` | `null` | Pad each request's audio with silence up to the next multiple of this many seconds, e.g. `4`, so that most requests reach the model with the same length. For the CUDA execution provider. See below. |

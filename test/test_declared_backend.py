@@ -52,6 +52,19 @@ class TestDeclaredBackend(unittest.TestCase):
         self.assertTrue(_onnx_asr_requirements(),
                         f"{DIST} declares no onnx_asr requirement")
 
+    def test_every_onnx_asr_requirement_caps_the_resolver_api(self):
+        """onnx-asr 0.13 moved ``Resolver`` out of ``onnx_asr.loader`` and
+        replaced the name-to-class model type mapping with ``ModelSpec``
+        objects. The shims register the extra model types against the old
+        internals, so every requirement must resolve a release below 0.13
+        until they support the new API. Without the cap a fresh install
+        resolves 0.13 and the plugin crashes at import.
+        """
+        for req in _onnx_asr_requirements():
+            with self.subTest(requirement=req):
+                self.assertIn("<0.13", req.replace(" ", ""),
+                              f"{req} does not cap onnx-asr below 0.13")
+
     def test_the_unconditional_requirement_names_the_model_hub(self):
         """Without it `onnx_asr.load_model` raises
         `ModuleNotFoundError: No module named 'huggingface_hub'` for any

@@ -30,7 +30,12 @@ dependencies = [
     # 'CPUExecutionProvider'] with CUDA silently disabled. A missing runtime
     # names its fix: the entry point raises ImportError with the [cpu] and
     # [gpu] extras. A hidden GPU never announces itself at all.
-    "onnx_asr[hub]>=0.11.0",
+    # 0.13 moved Resolver out of onnx_asr.loader and replaced the name-to-class
+    # model type mapping with ModelSpec objects. The shims register the extra
+    # model types against the old internals, so the dependency is capped below
+    # 0.13 until they support the new API. Without the cap a fresh install
+    # resolves 0.13 and the plugin crashes at import.
+    "onnx_asr[hub]>=0.11.0,<0.13",
     "ovos-spec-tools>=1.6.0a2,<2.0.0",
 ]
 
@@ -38,10 +43,10 @@ dependencies = [
 # The normal install is `pip install ovos-stt-plugin-onnx-asr[cpu]`. Pick
 # exactly one of these two.
 cpu = [
-    "onnx_asr[cpu]>=0.11.0",
+    "onnx_asr[cpu]>=0.11.0,<0.13",
 ]
 gpu = [
-    "onnx_asr[gpu]>=0.11.0",
+    "onnx_asr[gpu]>=0.11.0,<0.13",
 ]
 test = [
     "pytest",
