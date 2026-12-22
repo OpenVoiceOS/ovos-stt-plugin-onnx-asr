@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.3a1](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/1.0.3a1) (2026-12-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/1.0.2a1...1.0.3a1)
+
+**Merged pull requests:**
+
+- fix: load the model of the configured language at startup [\#64](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/pull/64) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.0.2a1](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/1.0.2a1) (2026-12-22)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/1.0.1a4...1.0.2a1)
