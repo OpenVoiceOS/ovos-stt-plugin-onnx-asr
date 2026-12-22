@@ -5,6 +5,8 @@ onnx-asr loads from it and never asks the network again, so a download that
 was interrupted failed on every start. The plugin now fetches the files that
 the download had started and not finished. It fetches nothing else, and it
 never touches a file that is in the directory.
+
+A directory with the fp32 files only, asked for quantized ones, loads fp32.
 """
 import importlib.util
 import os
@@ -16,9 +18,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import numpy as np
 import onnx_asr
 
+import ovos_stt_plugin_onnxasr as plugin
 from ovos_stt_plugin_onnxasr import OnnxASR
+from ovos_stt_plugin_onnxasr.defaults import LANG_DEFAULTS
 
 GRAPHS = ("encoder-model.onnx", "decoder_joint-model.onnx")
 WEIGHTS = "encoder-model.onnx.data"   # kept in a file next to its graph
@@ -87,6 +92,7 @@ class _Hub:
         self.online = True
         self.fetched = []           # (repository, file, revision) of each download
         self.loads = 0
+        self.loaded = []            # the quantization of each load that succeeded
         self.resolvers = 0
         self.asked_for_newest = 0
         self.first_downloads = []   # (directory, whether the download lock was held)
@@ -116,11 +122,13 @@ class _Hub:
         if not os.path.isdir(path):            # onnx-asr downloads into a directory that is not there
             self.first_downloads.append((path, path + ".lock" in self.locks.held))
             self.put(path, self.needs)
-        for name in self.needs:
+        quantization = kwargs.get("quantization")
+        for name in ("config.json", *INT8) if quantization == "int8" else self.needs:
             if not os.path.isfile(os.path.join(path, name)):
                 if name.endswith(".onnx") or name == "config.json":
                     raise FileNotFoundError(f"File '{name}' not found in path '{path}'")
                 raise RuntimeError(f"[ONNXRuntimeError] : 1 : FAIL : cannot open {name}")
+        self.loaded.append(quantization)
         model = MagicMock()
         model.asr.__class__.__name__ = "NemoConformerTDT"
         return model
@@ -156,7 +164,7 @@ class TestIncompleteModelDirectory(unittest.TestCase):
         self.directory = os.path.join(self.root, "some-model")
         self.locks = _Locks()
 
-    def _stt(self, hub, filelock=None):
+    def _stt(self, hub, filelock=None, **config):
         modules = patch.dict(sys.modules, {
             "onnx_asr.loader": types.SimpleNamespace(create_asr_resolver=hub.create_asr_resolver),
             "huggingface_hub": types.SimpleNamespace(hf_hub_download=hub.hf_hub_download,
@@ -170,7 +178,7 @@ class TestIncompleteModelDirectory(unittest.TestCase):
         onnx_asr.load_model = hub.load_model
         self.addCleanup(setattr, onnx_asr, "load_model", previous)
         return OnnxASR(config={"lang": "en-US", "model": "some-model",
-                               "model_dir": self.root})
+                               "model_dir": self.root, **config})
 
     def _contents(self):
         return {name: Path(self.directory, name).read_text()
@@ -323,6 +331,70 @@ class TestIncompleteModelDirectory(unittest.TestCase):
             self._stt(hub)
         self.assertEqual((hub.resolvers, hub.fetched), (0, []))
         self.assertEqual(self._contents(), before)
+
+    def test_fp32_files_are_loaded_where_the_int8_files_are_missing(self):
+        # the repository got its int8 files after this device downloaded fp32
+        hub = _Hub()
+        hub.put(self.directory, FULL)
+        hub.online = False
+        before = self._contents()
+        with patch.object(plugin.LOG, "warning") as warning:
+            stt = self._stt(hub, quantization="int8")
+        self.assertEqual(list(stt._models), ["some-model"])
+        self.assertEqual((hub.loaded, hub.fetched), ([None], []))
+        self.assertEqual(self._contents(), before)
+        # the stub of onnx_asr has no model families, and each one is a warning too
+        warnings = [call.args[0] for call in warning.call_args_list if self.directory in call.args[0]]
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("using its fp32 files", warnings[0])
+
+    def test_the_registry_model_keeps_its_language_on_an_fp32_directory(self):
+        portuguese = LANG_DEFAULTS["pt"]
+        hub = _Hub()
+        hub.put(os.path.join(self.root, "some-model"), ("config.json", *INT8))
+        hub.put(os.path.join(self.root, portuguese.replace("/", "--")), FULL)
+        hub.online = False
+        audio = MagicMock(sample_rate=16000)
+        audio.get_np_float32.return_value = np.zeros(16000, dtype=np.float32)
+        stt = self._stt(hub, quantization="int8", lang2model={"pt": portuguese})
+        stt.execute(audio, language="pt-PT")
+        self.assertIn(portuguese, stt._models)
+        self.assertEqual(stt._failed_models, {})
+        self.assertEqual(hub.loaded, ["int8", None])
+
+    def test_int8_files_are_used_where_both_sets_are_there(self):
+        hub = _Hub()
+        hub.put(self.directory, (*FULL, *INT8))
+        self._stt(hub, quantization="int8")
+        self.assertEqual((hub.loaded, hub.loads), (["int8"], 1))
+
+    def test_an_fp32_download_cut_short_is_finished_and_loaded_for_int8(self):
+        hub = _Hub()
+        hub.put(self.directory, ("config.json", *GRAPHS), unfinished=(WEIGHTS,))
+        self._stt(hub, quantization="int8")
+        self.assertEqual(hub.fetched, [(REPOSITORY, WEIGHTS, COMMIT)])
+        self.assertEqual(hub.loaded, [None])
+
+    def test_with_neither_set_of_files_the_error_names_the_int8_file(self):
+        hub = _Hub()
+        hub.put(self.directory, ("config.json", GRAPHS[0]))
+        with self.assertRaises(FileNotFoundError) as raised:
+            self._stt(hub, quantization="int8")
+        self.assertIn(INT8[0], str(raised.exception))
+
+    def test_int8_files_that_do_not_load_are_not_replaced_by_fp32(self):
+        hub = _Hub()
+        hub.put(self.directory, (*FULL, *INT8))
+        asked = []
+
+        def out_of_memory(model_id, path=None, quantization=None, **kwargs):
+            asked.append(quantization)
+            raise RuntimeError("CUDA out of memory")
+
+        hub.load_model = out_of_memory
+        with self.assertRaises(RuntimeError):
+            self._stt(hub, quantization="int8")
+        self.assertEqual(asked, ["int8"])
 
     def test_without_network_the_first_error_is_raised_and_nothing_is_lost(self):
         hub = _Hub()

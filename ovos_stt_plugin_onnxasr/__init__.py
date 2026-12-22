@@ -324,6 +324,10 @@ class OnnxASR(STT):
         or if another process is downloading into the directory, the first
         error is raised, as it was without this.
 
+        A directory that holds the fp32 files and not those of
+        ``quantization`` loads fp32, with a warning. That is what a device has
+        when the quantized weights of a model came after its first download.
+
         A process that downloads into the directory, for the first time or to
         finish, holds ``<directory>.lock`` while it does. The lock is only
         ever tried: nobody waits for it. A process that finds it held does
@@ -331,11 +335,25 @@ class OnnxASR(STT):
         """
         directory = self._model_dir(model_id)
 
-        def load():
+        def load(weights=quantization):
             return onnx_asr.load_model(model_id,
                                        path=directory,
-                                       quantization=quantization,
+                                       quantization=weights,
                                        providers=providers)
+
+        def load_fp32_instead(error):
+            """Load the fp32 files, or raise ``error`` when it is not about
+            missing quantized files or when fp32 does not load either."""
+            if not quantization or not isinstance(error, FileNotFoundError):
+                raise error
+            try:
+                model = load(None)
+            except Exception as failure:
+                raise error from failure
+            LOG.warning(f"'{directory}' does not hold the {quantization} files "
+                        f"of '{model_id}' ({error}); using its fp32 files. "
+                        f"Remove the directory to download {quantization}")
+            return model
 
         if not os.path.isdir(directory):
             # onnx-asr downloads it now. The lock tells a server that starts in
@@ -353,7 +371,7 @@ class OnnxASR(STT):
         except Exception as error:
             unfinished = self._unfinished_files(directory)
             if not unfinished:
-                raise
+                return load_fp32_instead(error)
             LOG.warning(f"'{directory}' could not be loaded ({error}); its "
                         f"download stopped before {unfinished}, fetching them")
             try:
@@ -366,7 +384,10 @@ class OnnxASR(STT):
                 LOG.error(f"the download of '{model_id}' could not be "
                           f"finished: {failure}")
                 raise error from failure
-        return load()
+        try:
+            return load()
+        except Exception as error:
+            return load_fp32_instead(error)
 
     @staticmethod
     @contextmanager
