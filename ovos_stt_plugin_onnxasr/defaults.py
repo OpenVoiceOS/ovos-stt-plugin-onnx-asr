@@ -112,7 +112,6 @@ FP32_ONLY_MODELS = frozenset({
     "OpenVoiceOS/proxectonos-gl-conformer-ctc-large-onnx",
     "OpenVoiceOS/stt-tl-fastconformer-hybrid-large-onnx",
     "OpenVoiceOS/yuriyvnv-parakeet-tdt-0.6b-pl-onnx",
-    "OpenVoiceOS/yuriyvnv-parakeet-tdt-0.6b-pt-onnx",
 })
 """Registry models whose repository holds fp32 weights only.
 
