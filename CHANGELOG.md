@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.4a1](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/1.0.4a1) (2026-12-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/1.0.3a1...1.0.4a1)
+
+**Merged pull requests:**
+
+- fix: accept ovos-plugin-manager 3 [\#69](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/pull/69) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.0.3a1](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/1.0.3a1) (2026-12-22)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/1.0.2a1...1.0.3a1)
@@ -217,6 +225,10 @@
 **Merged pull requests:**
 
 - feat: GPU execution provider support \(use\_cuda / providers\) [\#4](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/pull/4) ([JarbasAl](https://github.com/JarbasAl))
+
+## [0.0.1](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/0.0.1) (2026-01-31)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/4c5b444ffbb10aa95d46a814087ca56eb2b2034d...0.0.1)
 
 
 
