@@ -59,8 +59,10 @@ docker run -p 8080:8080 -v onnx-asr-cache:/home/ovos/.cache \
 ```
 
 Left unset, the configured `model` is warmed -- the one from a mounted
-`mycroft.conf`, or `nemo-canary-1b-v2` when nothing is configured -- so a
-fresh container is warm for the model it actually starts with.
+`mycroft.conf`, or `nemo-canary-1b-v2` when nothing is configured. The server
+starts with the model for its own language, which is a different one when
+`lang2model` names that language or when `model` is unset. List that model
+in the variable.
 Set it to an empty string to skip prefetching entirely and let every model
 download lazily on first request instead:
 

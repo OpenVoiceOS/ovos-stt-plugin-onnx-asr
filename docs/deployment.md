@@ -40,8 +40,9 @@ volumes:
 A `mycroft.conf` in the wrong location, or a typo in the engine id, is
 silently ignored -- the plugin falls back to its defaults instead of erroring.
 Check the container logs on startup: the plugin logs the model it loads
-eagerly (`loading onnx-asr model: <id>`). If that id does not match `model`
-in your config, the file was not read. Confirm the mounted path matches
+eagerly (`loading onnx-asr model: <id>`). That is the model for the plugin's
+own language: the one that `lang2model` or `ONNX_ASR_DEFAULT_<LANG>` names
+for it, else `model`. If the id is none of them, the file was not read. Confirm the mounted path matches
 `/home/ovos/.config/mycroft/mycroft.conf` exactly, and that the JSON parses
 (a syntax error also falls back to defaults without raising).
 
