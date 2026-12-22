@@ -374,14 +374,16 @@ class OnnxASR(STT):
             missing quantized files or when fp32 does not load either."""
             if not quantization or not isinstance(error, FileNotFoundError):
                 raise error
+            # before the load: the kernel may kill a process that has no room
+            # for fp32, and the log must then say why
+            LOG.warning(f"'{directory}' does not hold the {quantization} files "
+                        f"of '{model_id}' ({error}); loading its fp32 files, "
+                        f"which need more memory. Remove the directory to "
+                        f"download {quantization}")
             try:
-                model = load(None)
+                return load(None)
             except Exception as failure:
                 raise error from failure
-            LOG.warning(f"'{directory}' does not hold the {quantization} files "
-                        f"of '{model_id}' ({error}); using its fp32 files. "
-                        f"Remove the directory to download {quantization}")
-            return model
 
         if not os.path.isdir(directory):
             # onnx-asr downloads it now. The lock tells a server that starts in

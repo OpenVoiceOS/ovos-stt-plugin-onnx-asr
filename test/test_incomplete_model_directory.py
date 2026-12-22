@@ -346,7 +346,26 @@ class TestIncompleteModelDirectory(unittest.TestCase):
         # the stub of onnx_asr has no model families, and each one is a warning too
         warnings = [call.args[0] for call in warning.call_args_list if self.directory in call.args[0]]
         self.assertEqual(len(warnings), 1)
-        self.assertIn("using its fp32 files", warnings[0])
+        self.assertIn("loading its fp32 files", warnings[0])
+
+    def test_the_warning_is_written_before_the_fp32_load_starts(self):
+        # a device with too little memory for fp32 is killed during that load
+        hub = _Hub()
+        hub.put(self.directory, FULL)
+        load_model = hub.load_model
+        at_the_fp32_load = []
+
+        def load(model_id, path=None, quantization=None, **kwargs):
+            if quantization is None:
+                at_the_fp32_load.extend(call.args[0] for call in warning.call_args_list
+                                        if self.directory in call.args[0])
+            return load_model(model_id, path=path, quantization=quantization, **kwargs)
+
+        hub.load_model = load
+        with patch.object(plugin.LOG, "warning") as warning:
+            self._stt(hub, quantization="int8")
+        self.assertEqual(len(at_the_fp32_load), 1)
+        self.assertIn("Remove the directory to download int8", at_the_fp32_load[0])
 
     def test_the_registry_model_keeps_its_language_on_an_fp32_directory(self):
         portuguese = LANG_DEFAULTS["pt"]
