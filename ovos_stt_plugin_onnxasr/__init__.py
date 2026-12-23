@@ -44,8 +44,8 @@ class OnnxASR(STT):
         # Restricts model selection to models a CPU-only deployment can
         # actually run. Off by default, so an unset config keeps today's
         # behaviour: every model in the catalogue stays selectable.
-        self.cpu_models_only = self._parse_cpu_models_only(
-            self.config.get("cpu_models_only"))
+        self.cpu_models_only = self._parse_bool(
+            self.config.get("cpu_models_only"), "cpu_models_only")
         # ``model`` names one model for every language. It is the operator's
         # own choice, so it wins over the built-in registry: a configured model
         # is what the plugin serves. The registry picks per language for an
@@ -260,9 +260,9 @@ class OnnxASR(STT):
             [waveform, np.zeros(missing, dtype=waveform.dtype)])
 
     @staticmethod
-    def _parse_cpu_models_only(value) -> bool:
+    def _parse_bool(value, name: str) -> bool:
         """
-        Normalize the ``cpu_models_only`` config value to a bool.
+        Normalize the config value of ``name`` to a bool.
 
         Configuration reaches plugins from hand-edited files and from
         environment injection, so a value can arrive as a string, or as
@@ -280,7 +280,7 @@ class OnnxASR(STT):
                 return True
             if low in ("0", "false", "no", "off", ""):
                 return False
-        LOG.error(f"ignoring invalid cpu_models_only: {value!r}")
+        LOG.error(f"ignoring invalid {name}: {value!r}")
         return False
 
     def get_model(self, model_id: str):
@@ -391,12 +391,9 @@ class OnnxASR(STT):
         ``low_memory: true`` is for devices with little memory (a Mycroft
         Mark II or a Raspberry Pi with 2 GB). onnxruntime then does not keep
         a second, prepacked copy of the weights, and does not hold on to the
-        memory of its largest run in an arena. Measured on a Mark II with
-        stt_en_fastconformer_hybrid_large_pc_onnx (int8): 366 MB without it,
-        231 MB with it, and recognition about as fast (0.5-1 s); whisper-base
-        (int8) 401 MB and 300 MB.
+        memory of its largest run in an arena.
         """
-        if not self.config.get("low_memory"):
+        if not self._parse_bool(self.config.get("low_memory"), "low_memory"):
             return None
         import onnxruntime as rt
         options = rt.SessionOptions()
