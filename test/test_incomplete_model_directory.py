@@ -367,6 +367,20 @@ class TestIncompleteModelDirectory(unittest.TestCase):
         self.assertEqual(len(at_the_fp32_load), 1)
         self.assertIn("Remove the directory to download int8", at_the_fp32_load[0])
 
+    def test_low_memory_also_holds_for_the_fp32_load(self):
+        hub = _Hub()
+        hub.put(self.directory, FULL)
+        load_model = hub.load_model
+        arenas = []
+
+        def load(model_id, path=None, quantization=None, sess_options=None, **kwargs):
+            arenas.append((quantization, sess_options.enable_cpu_mem_arena))
+            return load_model(model_id, path=path, quantization=quantization, **kwargs)
+
+        hub.load_model = load
+        self._stt(hub, quantization="int8", low_memory=True)
+        self.assertEqual(arenas, [("int8", False), (None, False)])
+
     def test_the_registry_model_keeps_its_language_on_an_fp32_directory(self):
         portuguese = LANG_DEFAULTS["pt"]
         hub = _Hub()

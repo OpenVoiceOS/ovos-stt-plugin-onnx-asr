@@ -6,7 +6,7 @@ only exercise the plugin's config -> providers wiring and what gets passed to
 """
 import sys
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 # stub the heavy backend before importing the plugin; setdefault returns the
 # already-installed stub when another test module got there first, so we always
@@ -46,6 +46,63 @@ class TestProviders(unittest.TestCase):
                          "quantization": "int8"})
         self.assertEqual(call.args[0], "nemo-parakeet-tdt-0.6b-v3")
         self.assertEqual(call.kwargs.get("quantization"), "int8")
+
+    def test_provider_options_attach_to_their_provider(self):
+        plugin, call = _make({"model": "m", "use_cuda": True,
+                              "provider_options": {"CUDAExecutionProvider":
+                                                   {"cudnn_conv_algo_search": "HEURISTIC"}}})
+        expected = [("CUDAExecutionProvider", {"cudnn_conv_algo_search": "HEURISTIC"}),
+                    "CPUExecutionProvider"]
+        self.assertEqual(plugin._get_providers(), expected)
+        self.assertEqual(call.kwargs.get("providers"), expected)
+
+    def test_provider_options_also_work_with_explicit_providers(self):
+        plugin, _ = _make({"model": "m",
+                           "providers": ["CUDAExecutionProvider", "CPUExecutionProvider"],
+                           "provider_options": {"CUDAExecutionProvider":
+                                                {"cudnn_conv_algo_search": "DEFAULT",
+                                                 "cudnn_conv_use_max_workspace": False}}})
+        self.assertEqual(plugin._get_providers(),
+                         [("CUDAExecutionProvider", {"cudnn_conv_algo_search": "DEFAULT",
+                                                     "cudnn_conv_use_max_workspace": "0"}),
+                          "CPUExecutionProvider"])
+
+    def test_a_pair_written_as_a_list_becomes_a_tuple(self):
+        """JSON has no tuples: ``[name, options]`` in ``providers`` is the pair onnxruntime wants."""
+        plugin, _ = _make({"model": "m",
+                           "providers": [["CUDAExecutionProvider", {"device_id": 0}],
+                                         "CPUExecutionProvider"]})
+        self.assertEqual(plugin._get_providers(),
+                         [("CUDAExecutionProvider", {"device_id": "0"}), "CPUExecutionProvider"])
+
+    def test_options_of_a_provider_that_is_not_listed_are_ignored(self):
+        plugin, _ = _make({"model": "m", "use_cuda": True,
+                           "provider_options": {"TensorrtExecutionProvider": {"x": 1}}})
+        self.assertEqual(plugin._get_providers(),
+                         ["CUDAExecutionProvider", "CPUExecutionProvider"])
+
+    def test_invalid_provider_options_are_ignored(self):
+        plugin, _ = _make({"model": "m", "use_cuda": True, "provider_options": ["nope"]})
+        self.assertEqual(plugin._get_providers(),
+                         ["CUDAExecutionProvider", "CPUExecutionProvider"])
+
+    def test_provider_options_without_providers_do_nothing_and_say_so(self):
+        with patch("ovos_stt_plugin_onnxasr.LOG") as log:
+            plugin, _ = _make({"model": "m",
+                               "provider_options": {"CUDAExecutionProvider": {"device_id": 0}}})
+            self.assertIsNone(plugin._get_providers())
+        self.assertIn("provider_options", log.warning.call_args.args[0])
+
+    def test_no_provider_options_and_no_providers_is_silent(self):
+        with patch("ovos_stt_plugin_onnxasr.LOG") as log:
+            _make({"model": "m"})
+        log.warning.assert_not_called()
+
+    def test_options_that_are_not_a_map_are_ignored(self):
+        plugin, _ = _make({"model": "m", "use_cuda": True,
+                           "provider_options": {"CUDAExecutionProvider": "HEURISTIC"}})
+        self.assertEqual(plugin._get_providers(),
+                         ["CUDAExecutionProvider", "CPUExecutionProvider"])
 
 
 if __name__ == "__main__":
