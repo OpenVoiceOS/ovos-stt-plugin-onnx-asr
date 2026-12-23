@@ -363,27 +363,11 @@ class OnnxASR(STT):
         """
         directory = self._model_dir(model_id)
 
-        def load(weights=quantization):
+        def load():
             return onnx_asr.load_model(model_id,
                                        path=directory,
-                                       quantization=weights,
+                                       quantization=quantization,
                                        providers=providers)
-
-        def load_fp32_instead(error):
-            """Load the fp32 files, or raise ``error`` when it is not about
-            missing quantized files or when fp32 does not load either."""
-            if not quantization or not isinstance(error, FileNotFoundError):
-                raise error
-            # before the load: the kernel may kill a process that has no room
-            # for fp32, and the log must then say why
-            LOG.warning(f"'{directory}' does not hold the {quantization} files "
-                        f"of '{model_id}' ({error}); loading its fp32 files, "
-                        f"which need more memory. Remove the directory to "
-                        f"download {quantization}")
-            try:
-                return load(None)
-            except Exception as failure:
-                raise error from failure
 
         if not os.path.isdir(directory):
             # onnx-asr downloads it now. The lock tells a server that starts in
