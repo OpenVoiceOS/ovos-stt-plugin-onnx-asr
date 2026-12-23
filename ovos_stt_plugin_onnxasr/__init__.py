@@ -707,6 +707,10 @@ class OnnxASR(STT):
         elif self.config.get("use_cuda"):
             providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
         else:
+            if self.config.get("provider_options"):
+                LOG.warning("ignoring provider_options: they apply to the "
+                            "providers that 'providers' or 'use_cuda' select, "
+                            "and neither is set")
             return None
         return self._with_provider_options(providers)
 
@@ -730,7 +734,12 @@ class OnnxASR(STT):
                 own = entry[1] if len(entry) > 1 and isinstance(entry[1], dict) else {}
             else:
                 name, own = entry, {}
-            options = {**(configured.get(name) or {}), **own}
+            shared = configured.get(name) or {}
+            if not isinstance(shared, dict):
+                LOG.error(f"ignoring invalid provider_options of {name}: "
+                          f"{shared!r}, it must map an option to its value")
+                shared = {}
+            options = {**shared, **own}
             if not options:
                 resolved.append(name)
                 continue
