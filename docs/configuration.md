@@ -55,7 +55,7 @@ The plugin sends the first part of the tag, for example `pt` for `pt-BR`.
 | Whisper | `language`, only when the model vocabulary has the language |
 | Canary (NeMo Conformer with the AED decoder) | `language` and `target_language`. A language that the model vocabulary does not have gives an error |
 | `speech-llm` | `language` |
-| `wav2vec2-adapters` | `language`, which selects the adapter |
+| `wav2vec2-adapters` | `language`, which selects the adapter. A language that has no adapter gives an error |
 | All other families | nothing |
 
 A Whisper model that does not have the language detects the language itself.
