@@ -34,7 +34,8 @@ The server also mounts an MCP endpoint at `/mcp`.
 | User | `ovos`, uid `1000` |
 | Environment | `HF_HOME` is `/home/ovos/.cache/huggingface`, and `OMP_NUM_THREADS=4` |
 
-`OMP_NUM_THREADS` limits the threads of ONNX Runtime. Change it for your host.
+ONNX Runtime does not read `OMP_NUM_THREADS`, and the plugin has no key for the number of threads.
+To limit the CPU use of the server, use the `--cpus` option of `docker run`.
 
 ## Keep the models
 
@@ -76,8 +77,9 @@ A prefetch that fails does not stop the server.
 ## Docker Compose
 
 `docker-compose.yml` starts the server with a named volume on `/home/ovos/.cache` and a healthcheck on `/status`.
-It names the `latest` tag, and the workflow gives that tag to a build of the `master` branch.
-To run the code of the `dev` branch, set the tag to `dev`, or use `build: .`.
+The file names the `latest` tag.
+The workflow gives that tag to a build of the `master` branch, and that branch has no image build.
+Set the tag to `dev`, or use `build: .`, before you start the server.
 
 Add `XDG_DATA_HOME=/home/ovos/.cache/data` to its `environment` list to keep the models.
 The file sets `ONNX_ASR_PREFETCH_MODELS=nemo-canary-1b-v2`.
@@ -89,7 +91,7 @@ Change that value to an empty string, unless you want the script to load that mo
 docker build -t ovos-stt-plugin-onnx-asr .
 ```
 
-The [docker workflow](../.github/workflows/docker.yml) pushes the image on a push to `dev` (tag `dev`), to `master` (tag `latest`) and of a version tag.
+The [docker workflow](../.github/workflows/docker.yml) pushes the image on a push to `dev` (tag `dev`), to `master` (tag `latest`, when that branch has the workflow) and of a version tag.
 On a pull request that changes the image files, it builds the image and does not push it.
 
 ---

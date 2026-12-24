@@ -11,7 +11,11 @@ This page lists the model that serves each language when you name no model.
 The `model` key, `lang2model` and the `ONNX_ASR_DEFAULT_<LANG>` variables come before this table, see [configuration](configuration.md#which-model-serves-a-request).
 
 A tag with no entry gets the nearest entry that the OpenVoiceOS language rules accept.
-When there is none, it gets the fallback model.
+When there is none, it gets the fallback model: `nemo-canary-1b-v2`, or `whisper-base` with `cpu_models_only`.
+
+`nemo-canary-1b-v2` has a fixed list of languages.
+A request in a language that is not in its vocabulary, for example `mwr`, fails with a `KeyError`.
+Name a model for such a language in `lang2model`.
 
 ## How to read the table
 

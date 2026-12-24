@@ -53,7 +53,7 @@ The plugin sends the first part of the tag, for example `pt` for `pt-BR`.
 | Model family | What the plugin sends |
 | :--- | :--- |
 | Whisper | `language`, only when the model vocabulary has the language |
-| Canary (NeMo Conformer with the AED decoder) | `language` and `target_language` |
+| Canary (NeMo Conformer with the AED decoder) | `language` and `target_language`. A language that the model vocabulary does not have gives an error |
 | `speech-llm` | `language` |
 | `wav2vec2-adapters` | `language`, which selects the adapter |
 | All other families | nothing |
@@ -194,6 +194,11 @@ Remove the directory to download the other files.
 
 Some models of the built-in table have fp32 weights only.
 The plugin loads those in fp32 when `quantization` is set, see [languages](languages.md).
+
+For any other model, the repository can have no files for the `quantization` that you set.
+The first load then fails, and leaves a directory with no weights.
+The plugin does not complete that directory, also after you correct the key, see [issue 73](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/issues/73).
+Remove the directory, then start the plugin again.
 
 ---
 [Home](index.md) · [Next →](languages.md)

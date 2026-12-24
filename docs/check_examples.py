@@ -141,13 +141,24 @@ def shown(value):
     return "none" if value is None else f"`{json.dumps(value)}`"
 
 
+def get_default(key):
+    """The second argument of every ``self.config.get(key)`` call, or None."""
+    found = {ast.unparse(n.args[1]) if len(n.args) > 1 else "None"
+             for n in ast.walk(init)
+             if isinstance(n, ast.Call) and ast.unparse(n.func) == "self.config.get"
+             and n.args[0].value == key}
+    check(len(found) == 1, f"{key} has {len(found)} defaults: {sorted(found)}")
+    return ast.literal_eval(min(found, default="None"))
+
+
 model_dir = re.search(r'xdg_data_home\(\), "([^"]+)"\)', init_src).group(1)
 expected = {
     "model": "none" if 'self.config.get("model") or None' in init_src else "?",
     "lang2model": "`{}`" if 'self.config.get("lang2model") or {}' in init_src else "?",
-    "quantization": "none",
-    "providers": "none",
-    "use_cuda": "`false`",
+    "quantization": shown(get_default("quantization")),
+    "providers": shown(get_default("providers")),
+    # read as a truth value, so an unset key is off
+    "use_cuda": "`true`" if get_default("use_cuda") else "`false`",
     "model_dir": f"`~/.local/share/{model_dir}`",
     "max_loaded_models": shown(parsed_none("_parse_max_loaded_models")),
     "pad_to_seconds": shown(parsed_none("_parse_pad_to_seconds")),
