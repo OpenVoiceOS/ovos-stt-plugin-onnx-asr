@@ -14,7 +14,7 @@ A tag with no entry gets the nearest entry that the OpenVoiceOS language rules a
 When there is none, it gets the fallback model: `nemo-canary-1b-v2`, or `whisper-base` with `cpu_models_only`.
 
 `nemo-canary-1b-v2` has a fixed list of languages.
-A request in a language that is not in its vocabulary, for example `mwr`, fails with a `KeyError`.
+A request in a language that is not in its vocabulary, for example `mwr`, fails with a `KeyError`, see [issue 75](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/issues/75).
 Name a model for such a language in `lang2model`.
 
 ## How to read the table

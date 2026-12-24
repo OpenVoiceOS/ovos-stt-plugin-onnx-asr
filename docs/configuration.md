@@ -53,9 +53,9 @@ The plugin sends the first part of the tag, for example `pt` for `pt-BR`.
 | Model family | What the plugin sends |
 | :--- | :--- |
 | Whisper | `language`, only when the model vocabulary has the language |
-| Canary (NeMo Conformer with the AED decoder) | `language` and `target_language`. A language that the model vocabulary does not have gives an error |
+| Canary (NeMo Conformer with the AED decoder) | `language` and `target_language`. A language that the model vocabulary does not have gives an error, see [issue 75](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/issues/75) |
 | `speech-llm` | `language` |
-| `wav2vec2-adapters` | `language`, which selects the adapter. A language that has no adapter gives an error |
+| `wav2vec2-adapters` | `language`, which selects the adapter. A language that has no adapter gives an error, see [issue 75](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/issues/75). After a restart, a language whose adapter is not in the model directory also gives an error, see [issue 74](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/issues/74) |
 | All other families | nothing |
 
 A Whisper model that does not have the language detects the language itself.
