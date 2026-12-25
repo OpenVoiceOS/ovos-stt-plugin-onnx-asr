@@ -1,19 +1,33 @@
 # Deployment
+<!-- agent-hint
+covers: the plugin in a long-running server: the configuration, its check, memory and healthcheck
+source: ovos_stt_plugin_onnxasr/__init__.py, docker-compose.yml
+generated: no
+verify: python3 docs/check_examples.py
+see: docker.md, configuration.md
+-->
 
-This page covers running the plugin as a long-lived STT server: persisting
-the model cache, bounding memory, and checking that configuration actually
-took effect. For the container image itself, see [docker.md](docker.md).
+This page says how to run the plugin in a long-running speech-to-text server.
+
+## Start a server without Docker
+
+Install the plugin and `ovos-stt-http-server` in one environment, then start the server:
+
+```bash
+uv pip install --prerelease=allow "ovos-stt-plugin-onnx-asr[cpu]" "ovos-stt-http-server>=0.26.0a1"
+ovos-stt-server --engine ovos-stt-plugin-onnx-asr --port 8080
+```
+
+The server floor is a prerelease, because a comment in the `Dockerfile` says that the last stable server does not accept this plugin.
 
 ## Configuration
 
-The server reads plugin config from `mycroft.conf`, under `stt`, keyed by the
-engine id:
+The server reads the section `stt.ovos-stt-plugin-onnx-asr` of `mycroft.conf`:
 
 ```json
 {
   "stt": {
     "ovos-stt-plugin-onnx-asr": {
-      "model": "nemo-canary-1b-v2",
       "lang2model": {
         "ru": "gigaam-v2-rnnt"
       },
@@ -23,79 +37,31 @@ engine id:
 }
 ```
 
-`model` serves every language that `lang2model` and the
-`ONNX_ASR_DEFAULT_<LANG>` environment variables do not name. Leave `model` out
-to let the built-in registry pick the best known model per language instead;
-see the resolution order in the [README](../README.md).
+The server ignores a section with another name, with no error.
 
-Mount it read-only into the container:
+## Check that the configuration applies
 
-```yaml
-volumes:
-  - ./mycroft.conf:/home/ovos/.config/mycroft/mycroft.conf:ro
-```
+At start-up, the log has a line `loading onnx-asr model: <id>`.
+That is the model for the language of the server.
+When it is not the model that you expect, check the path of the file, the section name and the JSON syntax.
 
-### Verifying config was applied
+## Memory
 
-A `mycroft.conf` in the wrong location, or a typo in the engine id, is
-silently ignored -- the plugin falls back to its defaults instead of erroring.
-Check the container logs on startup: the plugin logs the model it loads
-eagerly (`loading onnx-asr model: <id>`). That is the model for the plugin's
-own language: the one that `lang2model` or `ONNX_ASR_DEFAULT_<LANG>` names
-for it, else `model`. If the id is none of them, the file was not read. Confirm the mounted path matches
-`/home/ovos/.config/mycroft/mycroft.conf` exactly, and that the JSON parses
-(a syntax error also falls back to defaults without raising).
+Set [`max_loaded_models`](configuration.md#memory) when the server gets requests in many languages.
+A request keeps its model until it ends, so the peak memory can be higher than the limit.
 
-## Cache persistence
+`docker-compose.yml` also sets `mem_limit: 6g` for the container.
+Increase it when you keep more or larger models.
 
-Models live under `/home/ovos/.cache` inside the container and are
-multi-gigabyte downloads. Mount a named volume over that whole path so
-restarting or recreating the container does not re-download everything --
-see [docker.md](docker.md#model-cache----mount-this).
+## First request of a language
 
-## Prefetching
+The first request for a model that is not on disk waits for the download.
+A request for another model that must load waits for it too, because the plugin loads one model at a time.
 
-A cold model load blocks the first transcription request for that model
-until the download finishes. Prefetch every model you plan to serve before
-routing real traffic to the container -- see
-[docker.md](docker.md#prefetching-models) for the `ONNX_ASR_PREFETCH_MODELS`
-variable.
+## Healthcheck
 
-## Bounding memory
-
-Each loaded onnx-asr model stays resident for the life of the process; by
-default nothing evicts them. A deployment that routes many languages through
-`lang2model` can end up with one multi-gigabyte model loaded per language
-ever requested, with no upper bound.
-
-Set `max_loaded_models` in the plugin config to cap how many models stay
-loaded at once. When the cap is reached, the least-recently-used model is
-evicted before a new one loads; a later request for the evicted language
-reloads it (from the local cache, if prefetched, or from HuggingFace
-otherwise). Leave it unset for an unbounded cache.
-
-A value below 1, or one that is not a number, cannot bound anything. It is
-reported in the log and treated as unset, rather than refusing to start the
-server over a tuning knob.
-
-**A cap bounds what the cache retains, not what is resident.** A model being
-transcribed through is held by the thread using it, so eviction cannot
-release it. The server answers requests from a threadpool, which means peak
-memory is roughly the cap plus one model per request in flight. Size against
-that number, not against the cap alone.
-
-Pick the cap based on the container's memory budget and the size of the
-models you route to. Pair it with a `mem_limit` on the container (see
-[docker-compose.yml](../docker-compose.yml)) as a hard backstop — an
-application-level budget states intent, and the container limit is what
-enforces it.
-
-## Healthchecks
-
-Check `/status`, never a transcription endpoint. `/status` only reports
-plugin metadata and returns immediately; a transcription request against a
-model that is not yet cached can block for minutes on the download and would
-report the container as unhealthy while it is actually just warming up.
+Use `/status`, not a transcription request. `/status` does not load a model.
+A transcription request can wait for a download, and then a healthcheck reports a failed server.
 
 ```yaml
 healthcheck:
@@ -106,5 +72,8 @@ healthcheck:
   start_period: 60s
 ```
 
-The `start_period` gives the entrypoint's prefetch step room to finish before
-failed healthchecks start counting against `retries`.
+The server answers after the prefetch step and the load of the first model.
+Set `start_period` to a value that covers your downloads.
+
+---
+[← Prev](docker.md) · [Home](index.md)

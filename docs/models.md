@@ -1,45 +1,19 @@
-# Model types
+# Models
+<!-- agent-hint
+covers: the model types that load, how to name a model, and the short names
+source: ovos_stt_plugin_onnxasr/_shims/__init__.py, ovos_stt_plugin_onnxasr/_shims/_model_repos.py, ovos_stt_plugin_onnxasr/_wav2vec2.py
+generated: no
+verify: python3 docs/check_examples.py
+see: configuration.md, languages.md
+-->
 
-The plugin loads models with `onnx-asr`. A model is loadable when its
-`config.json` declares a `model_type` that `onnx-asr` knows.
+This page says which models load, and how to name one.
 
-`onnx-asr` knows some model types itself. The plugin adds the others at start-up.
-No model type needs a package that another one does not, and you do not have to
-switch anything on. Every model type needs the runtime extra from the
-[install instructions](../README.md#install), and no model type needs more than
-that.
+A model loads when its `config.json` declares a `model_type` that `onnx-asr` or the plugin knows.
 
-Adding a model type makes `onnx-asr` resolve and load models of that architecture.
-It does not tell you that a given conversion transcribes correctly. Test the model
-you intend to use.
+## Name a model
 
-## Supported architectures
-
-| Architecture | Model type | Model type comes from |
-|---|---|---|
-| NeMo Conformer, FastConformer, Citrinet | `nemo-conformer-ctc`, `nemo-conformer-rnnt`, `nemo-conformer-tdt`, `nemo-conformer-aed` | `onnx-asr` |
-| Whisper | `whisper`, `whisper-ort` | `onnx-asr` |
-| Vosk, Kaldi transducer | `vosk`, `kaldi-rnnt` | `onnx-asr` |
-| GigaAM | `gigaam-v2-ctc`, `gigaam-v2-rnnt`, `gigaam-v3-*` | `onnx-asr` |
-| T-one | `t-one-ctc` | `onnx-asr` |
-| wav2vec2, XLS-R CTC | `wav2vec2-ctc` | this plugin |
-| wav2vec2 with language adapters (MMS) | `wav2vec2-adapters` | this plugin |
-| ESPnet E-Branchformer | `espnet-ctc`, `espnet-aed` | this plugin |
-| Granite Speech NAR | `granite-nar` | this plugin |
-| Moonshine | `moonshine`, `moonshine-tiny`, `moonshine-base` | this plugin |
-| Omnilingual ASR CTC | `omnilingual-ctc` | this plugin |
-| Paraformer (FunASR) | `paraformer` | this plugin |
-| SenseVoice (FunASR) | `sensevoice` | this plugin |
-| Speech-LLM | `speech-llm` | this plugin |
-
-"This plugin" means the plugin carries the model type until `onnx-asr` releases
-it. The model type then comes from `onnx-asr`, with no change to your
-configuration.
-
-## How to load a model
-
-Give the repo id of an ONNX conversion. The model type comes from its
-`config.json`:
+Set `model` to a Hugging Face repository id, or to a short name:
 
 ```json
 {
@@ -52,19 +26,39 @@ Give the repo id of an ONNX conversion. The model type comes from its
 }
 ```
 
-Ready-to-use conversions are published in the
-[OpenVoiceOS](https://huggingface.co/OpenVoiceOS/models) org.
+`onnx-asr` has its own short names, for example `nemo-parakeet-tdt-0.6b-v3`, `gigaam-v2-rnnt` and `whisper-base`.
+For its full list, see [onnx-asr](https://github.com/istupakov/onnx-asr).
 
-CTC models such as `wav2vec2-ctc` transcribe one language. The `language` option
-has no effect on them.
+The plugin transcribes a complete recording. It does not stream.
+
+## Model types of onnx-asr
+
+`onnx-asr` has its own model types for NeMo Conformer, FastConformer and Canary, for Whisper, for Vosk and Kaldi transducers, for GigaAM and for T-one.
+
+## Model types that the plugin adds
+
+The plugin adds these types to `onnx-asr` when it starts. They need no setting and no extra package.
+
+| Architecture | Model type |
+| :--- | :--- |
+| wav2vec2 and XLS-R CTC | `wav2vec2-ctc` |
+| wav2vec2 with one adapter for each language (MMS) | `wav2vec2-adapters` |
+| ESPnet E-Branchformer, CTC and attention decoder | `espnet-ctc`, `espnet-aed` |
+| Granite Speech NAR | `granite-nar` |
+| Moonshine | `moonshine`, `moonshine-tiny`, `moonshine-base` |
+| Omnilingual ASR CTC | `omnilingual-ctc` |
+| Paraformer | `paraformer` |
+| SenseVoice | `sensevoice` |
+| Audio encoder with a causal language model | `speech-llm` |
+
+A model type that loads does not prove that a given conversion transcribes well. Test the model that you want to use.
 
 ## Short names
 
-The plugin gives a short name to one OpenVoiceOS conversion of each architecture,
-so that the name alone loads a model:
+The plugin adds a short name for some [OpenVoiceOS](https://huggingface.co/OpenVoiceOS) conversions:
 
 | Short name | Repository |
-|---|---|
+| :--- | :--- |
 | `espnet-ctc` | `OpenVoiceOS/inesc-id-ebranch-w2vbert2-ep-ctc-onnx` |
 | `espnet-aed` | `OpenVoiceOS/inesc-id-ebranch-w2vbert2-ep-aed-onnx` |
 | `granite-nar` | `OpenVoiceOS/granite-speech-4.1-2b-nar-onnx` |
@@ -76,42 +70,16 @@ so that the name alone loads a model:
 | `speech-llm` | `OpenVoiceOS/qwen3-asr-0.6b-onnx` |
 | `wav2vec2-adapters` | `OpenVoiceOS/mms-1b-all-onnx` |
 
-```json
-{
-  "stt": {
-    "module": "ovos-stt-plugin-onnx-asr",
-    "ovos-stt-plugin-onnx-asr": {
-      "model": "sensevoice"
-    }
-  }
-}
-```
+A short name that `onnx-asr` has keeps the repository that `onnx-asr` gives it.
+A type with one conversion for each language, such as `wav2vec2-ctc`, has no short name. Give its repository id.
 
-The table is a convenience of this plugin over the OpenVoiceOS conversions. It is
-not a list of every model an architecture can load: give the repo id to load any
-other conversion. A short name that `onnx-asr` maps itself keeps the repository
-`onnx-asr` gives it.
+## When onnx-asr has a type
 
-An architecture with one conversion per language, such as `wav2vec2-ctc`, gets no
-short name, because no single name can name a model. Give the repo id for those.
+The plugin never replaces a model type of the installed `onnx-asr`.
+Each architecture is added on its own. When one fails, the plugin logs a warning and adds the others.
 
-## When the plugin stops adding a model type
+The plugin supports `onnx-asr` `>=0.11.0,<0.13`.
+The types that it adds use parts of `onnx-asr` that later versions do not have.
 
-The plugin never replaces a model type that `onnx-asr` provides. When the
-installed `onnx-asr` has the type, the plugin keeps its own class unused and lets
-`onnx-asr` load the model.
-
-Each architecture is added on its own. If one architecture cannot be added, the
-plugin writes a warning and adds the others.
-
-Adding `wav2vec2-adapters` is the one exception to that isolation. The
-architecture downloads its language adapters one at a time, which needs a change
-to the model loader that `onnx-asr` uses for every model. The plugin makes that
-change only when it adds `wav2vec2-adapters`, and every other model type keeps the
-behaviour it had.
-
-If the internals of `onnx-asr` change and the plugin cannot add its model types,
-the plugin writes a warning and continues. Model types native to `onnx-asr` keep
-working. The other model types do not load. This is the behaviour with
-`onnx-asr` 0.13; the dependency cap below 0.13 keeps fresh installs on the
-resolver API that the extra model types support.
+---
+[← Prev](languages.md) · [Home](index.md) · [Next →](docker.md)
