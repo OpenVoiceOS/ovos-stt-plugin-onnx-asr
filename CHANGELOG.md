@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.4a2](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/1.0.4a2) (2026-12-25)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/1.0.4a1...1.0.4a2)
+
+**Merged pull requests:**
+
+- docs: rewrite the README and add a docs folder [\#76](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/pull/76) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- ci: publish the alpha when a fork pull request is merged [\#71](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/pull/71) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.0.4a1](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/1.0.4a1) (2026-12-22)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/1.0.3a1...1.0.4a1)
@@ -225,10 +234,6 @@
 **Merged pull requests:**
 
 - feat: GPU execution provider support \(use\_cuda / providers\) [\#4](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/pull/4) ([JarbasAl](https://github.com/JarbasAl))
-
-## [0.0.1](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/0.0.1) (2026-01-31)
-
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/4c5b444ffbb10aa95d46a814087ca56eb2b2034d...0.0.1)
 
 
 
