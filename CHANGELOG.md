@@ -1,5 +1,38 @@
 # Changelog
 
+## [1.0.4a2](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/1.0.4a2) (2026-12-25)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/1.0.4a1...1.0.4a2)
+
+**Merged pull requests:**
+
+- docs: rewrite the README and add a docs folder [\#76](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/pull/76) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- ci: publish the alpha when a fork pull request is merged [\#71](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/pull/71) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.0.4a1](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/1.0.4a1) (2026-12-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/1.0.3a1...1.0.4a1)
+
+**Merged pull requests:**
+
+- fix: accept ovos-plugin-manager 3 [\#69](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/pull/69) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.0.3a1](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/1.0.3a1) (2026-12-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/1.0.2a1...1.0.3a1)
+
+**Merged pull requests:**
+
+- fix: load the model of the configured language at startup [\#64](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/pull/64) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.0.2a1](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/1.0.2a1) (2026-12-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/1.0.1a4...1.0.2a1)
+
+**Merged pull requests:**
+
+- fix: cap onnx-asr below 0.13 and load the Portuguese int8 weights [\#62](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/pull/62) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.0.1a4](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/tree/1.0.1a4) (2026-12-04)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-onnx-asr/compare/1.0.1a3...1.0.1a4)

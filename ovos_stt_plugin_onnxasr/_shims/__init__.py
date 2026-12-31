@@ -248,7 +248,12 @@ def _capture_base_model_types(loader, original) -> dict:
     if captured:
         return captured
 
-    real_resolver = loader.Resolver
+    # onnx-asr 0.13 moved Resolver out of the loader module. The capture
+    # cannot run there, so registration skips as a whole, as the module
+    # docstring promises, instead of raising and breaking the plugin import.
+    real_resolver = getattr(loader, "Resolver", None)
+    if real_resolver is None:
+        return captured
     loader.Resolver = _Spy
     try:
         _run(original)

@@ -120,9 +120,37 @@ class OnnxASR(STT):
         # one load at a time: a second first request for a model waits for
         # the first load instead of racing it on the same download directory
         self._load_lock = Lock()
-        # the default model keeps loading eagerly so misconfiguration still
-        # fails at startup rather than on the first request
-        self.get_model(self.default_model_id)
+        self._load_startup_model()
+
+    def _load_startup_model(self):
+        """
+        Load the model that the first request in ``self.lang`` gets.
+
+        Loading the default model instead would hold two models in memory from
+        that request on, wherever the language has a model of its own (on a
+        2 GB device, ~300 MB for nothing).
+
+        When that model cannot be loaded, the default one is, as for a request
+        (see ``_load_with_fallback``). A default model that cannot be loaded
+        raises its own error, so misconfiguration fails at startup.
+        """
+        model_id = self._resolve(self.lang)
+        try:
+            self.get_model(model_id)
+        except Exception as err:
+            if model_id == self.default_model_id:
+                raise
+            self._failed_models[model_id] = time.monotonic()
+            LOG.error(f"failed to load onnx-asr model '{model_id}' for "
+                      f"language '{self.lang}' at startup: {err}; loading "
+                      f"'{self.default_model_id}'")
+            self.get_model(self.default_model_id)
+
+    def _resolve(self, tag: str) -> str:
+        """The id of the model that serves ``tag``."""
+        return resolve_model(tag, self.lang2model, self.default_model_id,
+                             configured_model=self.configured_model_id,
+                             registry=self._lang_registry)
 
     @staticmethod
     def _parse_max_loaded_models(value) -> Optional[int]:
@@ -374,6 +402,10 @@ class OnnxASR(STT):
         or if another process is downloading into the directory, the first
         error is raised, as it was without this.
 
+        A directory that holds the fp32 files and not those of
+        ``quantization`` loads fp32, with a warning. That is what a device has
+        when the quantized weights of a model came after its first download.
+
         A process that downloads into the directory, for the first time or to
         finish, holds ``<directory>.lock`` while it does. The lock is only
         ever tried: nobody waits for it. A process that finds it held does
@@ -381,11 +413,27 @@ class OnnxASR(STT):
         """
         directory = self._model_dir(model_id)
 
-        def load():
+        def load(weights=quantization):
             return onnx_asr.load_model(model_id,
                                        path=directory,
-                                       quantization=quantization,
+                                       quantization=weights,
                                        providers=providers)
+
+        def load_fp32_instead(error):
+            """Load the fp32 files, or raise ``error`` when it is not about
+            missing quantized files or when fp32 does not load either."""
+            if not quantization or not isinstance(error, FileNotFoundError):
+                raise error
+            # before the load: the kernel may kill a process that has no room
+            # for fp32, and the log must then say why
+            LOG.warning(f"'{directory}' does not hold the {quantization} files "
+                        f"of '{model_id}' ({error}); loading its fp32 files, "
+                        f"which need more memory. Remove the directory to "
+                        f"download {quantization}")
+            try:
+                return load(None)
+            except Exception as failure:
+                raise error from failure
 
         if not os.path.isdir(directory):
             # onnx-asr downloads it now. The lock tells a server that starts in
@@ -403,7 +451,7 @@ class OnnxASR(STT):
         except Exception as error:
             unfinished = self._unfinished_files(directory)
             if not unfinished:
-                raise
+                return load_fp32_instead(error)
             LOG.warning(f"'{directory}' could not be loaded ({error}); its "
                         f"download stopped before {unfinished}, fetching them")
             try:
@@ -416,7 +464,10 @@ class OnnxASR(STT):
                 LOG.error(f"the download of '{model_id}' could not be "
                           f"finished: {failure}")
                 raise error from failure
-        return load()
+        try:
+            return load()
+        except Exception as error:
+            return load_fp32_instead(error)
 
     @staticmethod
     @contextmanager
@@ -686,9 +737,7 @@ class OnnxASR(STT):
             transcription (str): Final recognized text for the processed audio.
         """
         tag = standardize_lang(language or self.lang)
-        model_id = resolve_model(tag, self.lang2model, self.default_model_id,
-                                 configured_model=self.configured_model_id,
-                                 registry=self._lang_registry)
+        model_id = self._resolve(tag)
         # onnx-asr models use bare ISO 639-1 codes ("en"); OVOS hands us full
         # BCP-47 tags ("en-US"), which raise KeyError inside the decoders. The
         # tag is standardized above, so the subtag is separated by a hyphen

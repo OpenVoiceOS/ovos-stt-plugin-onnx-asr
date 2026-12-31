@@ -65,6 +65,12 @@ class RealOnnxAsrTestCase(unittest.TestCase):
         resolver = importlib.import_module("onnx_asr.resolver")
         # This must be the installed onnx-asr, never the stub the suite shares.
         self.assertTrue(callable(loader.create_asr_resolver), loader)
+        if not hasattr(loader, "Resolver"):
+            self.skipTest(
+                "the installed onnx-asr moved Resolver out of onnx_asr.loader; "
+                "these tests pin the 0.12 resolver API, which the dependency "
+                "cap below 0.13 selects"
+            )
         self.assertIsInstance(resolver.model_repos, dict)
         self.assertTrue(hasattr(resolver.Resolver, "resolve_model"), resolver)
         return loader, resolver
