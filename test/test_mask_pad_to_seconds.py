@@ -1,7 +1,7 @@
 import gc
 import unittest
 import weakref
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 
@@ -114,6 +114,11 @@ class TestMaskPadToSeconds(unittest.TestCase):
             return adapter
 
         onnx_asr.load_model = MagicMock(side_effect=load)
+        # LOG of ovos-utils 0.8.5 keeps the frames of its callers, and so the
+        # model, until the collector runs. This test is about the wrapper.
+        silent = patch("ovos_stt_plugin_onnxasr.LOG")
+        silent.start()
+        self.addCleanup(silent.stop)
         if gc.isenabled():
             self.addCleanup(gc.enable)
         gc.disable()
