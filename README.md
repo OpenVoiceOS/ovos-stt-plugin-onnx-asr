@@ -49,8 +49,10 @@ All the keys go in the `ovos-stt-plugin-onnx-asr` section, and all are optional.
 | `model_dir` | `~/.local/share/ovos_stt_plugin_onnxasr` | The root of the model directories. `XDG_DATA_HOME` changes the default. |
 | `max_loaded_models` | none | The largest number of models that stay in memory. Unset, there is no limit. |
 | `pad_to_seconds` | none | Appends silence to the audio, up to the next multiple of this length. |
+| `mask_pad_to_seconds` | none | Pads the audio the same way, and gives the model the true length, so it does not hear the padding. |
 | `cpu_models_only` | `false` | Removes the large models from the built-in table. |
 | `providers` | none | A list of ONNX Runtime execution providers. It overrides `use_cuda`. |
+| `provider_options` | none | Options of each execution provider, as a map from provider name to its onnxruntime options. |
 | `use_cuda` | `false` | Selects the CUDA execution provider, with the CPU as the second choice. |
 | `lang` | the OpenVoiceOS language | The language of a request that names none. |
 

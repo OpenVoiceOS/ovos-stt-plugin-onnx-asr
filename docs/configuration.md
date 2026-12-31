@@ -150,6 +150,24 @@ Then set `use_cuda`:
 
 To select other execution providers, for example TensorRT, set the list in `providers`.
 
+`provider_options` passes options to a provider that `providers` or `use_cuda` selects:
+
+```json
+{
+  "stt": {
+    "module": "ovos-stt-plugin-onnx-asr",
+    "ovos-stt-plugin-onnx-asr": {
+      "use_cuda": true,
+      "provider_options": {"CUDAExecutionProvider": {"cudnn_conv_algo_search": "HEURISTIC"}}
+    }
+  }
+}
+```
+
+A bool is passed as `"1"` or `"0"`. An entry of `providers` can also be a `[name, options]` pair.
+Options that are not a map, and entries with no provider name, are logged as errors and ignored.
+On a GeForce RTX 4060 Laptop GPU, `HEURISTIC` gave no steady gain, so measure an option on your own GPU before you keep it.
+
 ### Steady response times
 
 On the CUDA execution provider, a request is slower when its audio length differs from the length before.
@@ -174,7 +192,29 @@ The silence can change the text, for example "ten" can become "10".
 Audio that is longer than the value goes to the next multiple.
 On a CPU, longer audio is more work, so measure the effect before you set the key.
 
-A value that is not a positive number gives an error in the log, and no padding.
+`mask_pad_to_seconds` pads to the same length, and gives the model the true length, as for a batch of clips of unequal length.
+The encoder then masks the padding, and does not hear silence:
+
+```json
+{
+  "stt": {
+    "module": "ovos-stt-plugin-onnx-asr",
+    "ovos-stt-plugin-onnx-asr": {
+      "use_cuda": true,
+      "mask_pad_to_seconds": 4
+    }
+  }
+}
+```
+
+On a GeForce RTX 4060 Laptop GPU with `nemo-parakeet-tdt-0.6b-v3`, a request of a new length took 27 ms, against 124 to 168 ms without padding.
+The text was the same in 36 of 36 requests. With `pad_to_seconds` set to 4, the text of 4 of them changed.
+
+Compare the text on your own clips first: a model whose encoder ignores the length hears the padding.
+With an onnx-asr that has no such input, the plugin logs a warning and does not pad.
+When both keys are set, `pad_to_seconds` pads first.
+
+For both keys, a value that is not a positive number gives an error in the log, and no padding.
 
 ## Model files
 

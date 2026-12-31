@@ -157,11 +157,13 @@ expected = {
     "lang2model": "`{}`" if 'self.config.get("lang2model") or {}' in init_src else "?",
     "quantization": shown(get_default("quantization")),
     "providers": shown(get_default("providers")),
+    "provider_options": shown(get_default("provider_options")),
     # read as a truth value, so an unset key is off
     "use_cuda": "`true`" if get_default("use_cuda") else "`false`",
     "model_dir": f"`~/.local/share/{model_dir}`",
     "max_loaded_models": shown(parsed_none("_parse_max_loaded_models")),
     "pad_to_seconds": shown(parsed_none("_parse_pad_to_seconds")),
+    "mask_pad_to_seconds": shown(parsed_none("_parse_pad_to_seconds")),
     "cpu_models_only": shown(parsed_none("_parse_cpu_models_only")),
 }
 rows = {r[0].strip("`"): r[1] for r in table_under("README.md", "## Configuration")}
