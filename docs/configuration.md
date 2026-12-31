@@ -165,6 +165,7 @@ To select other execution providers, for example TensorRT, set the list in `prov
 ```
 
 A bool is passed as `"1"` or `"0"`. An entry of `providers` can also be a `[name, options]` pair.
+Options that are not a map, and entries with no provider name, are logged as errors and ignored.
 On a GeForce RTX 4060 Laptop GPU, `HEURISTIC` gave no steady gain, so measure an option on your own GPU before you keep it.
 
 ### Steady response times

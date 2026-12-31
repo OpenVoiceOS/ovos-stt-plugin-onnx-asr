@@ -1,5 +1,6 @@
 import os
 import time
+import weakref
 from collections import OrderedDict
 from contextlib import contextmanager
 from os.path import join
@@ -230,17 +231,22 @@ class OnnxASR(STT):
         step = round(self.mask_pad_to_seconds * self._model_sample_rate(model))
         if step < 1 or getattr(model, "_ovos_mask_pad_step", None) == step:
             return
-        original = getattr(model, "_recognize_batch", None)
+        original = getattr(type(model), "_recognize_batch", None)
         if original is None:
             LOG.warning("mask_pad_to_seconds: this onnx-asr version has no "
                         "batch entry point to pad; audio is passed as it is")
             return
 
+        # The wrapper is an attribute of the model, so it must not hold the
+        # model: such a cycle keeps an evicted model in memory until the
+        # garbage collector runs, while the next one loads.
+        model_ref = weakref.ref(model)
+
         def padded(waveforms, waveforms_len, /, **kwargs):
             missing = -waveforms.shape[1] % step
             if missing:
                 waveforms = np.pad(waveforms, ((0, 0), (0, missing)))
-            return original(waveforms, waveforms_len, **kwargs)
+            return original(model_ref(), waveforms, waveforms_len, **kwargs)
 
         model._recognize_batch = padded
         model._ovos_mask_pad_step = step
@@ -687,7 +693,7 @@ class OnnxASR(STT):
             providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
         else:
             return None
-        return self._with_provider_options(providers)
+        return self._with_provider_options(providers) or None
 
     def _with_provider_options(self, providers: list) -> list:
         """
@@ -696,6 +702,9 @@ class OnnxASR(STT):
 
         Options reach onnxruntime as strings; a bool is written ``"1"`` or
         ``"0"``, which every boolean option of the CUDA provider reads.
+
+        An entry that names no provider is reported and skipped; options that
+        are not a map are reported and treated as empty.
         """
         configured = self.config.get("provider_options") or {}
         if not isinstance(configured, dict):
@@ -705,11 +714,21 @@ class OnnxASR(STT):
         resolved = []
         for entry in providers:
             if isinstance(entry, (list, tuple)):
-                name = entry[0]
-                own = entry[1] if len(entry) > 1 and isinstance(entry[1], dict) else {}
+                name = entry[0] if entry else None
+                own = entry[1] if len(entry) > 1 else None
             else:
-                name, own = entry, {}
-            options = {**(configured.get(name) or {}), **own}
+                name, own = entry, None
+            if not name or not isinstance(name, str):
+                LOG.error(f"ignoring invalid entry of providers: {entry!r}, "
+                          f"it must be a provider name or [name, options]")
+                continue
+            options = {}
+            for given in (configured.get(name), own):
+                if isinstance(given, dict):
+                    options.update(given)
+                elif given is not None:
+                    LOG.error(f"ignoring invalid options of {name}: {given!r}, "
+                              f"they must map an option name to its value")
             if not options:
                 resolved.append(name)
                 continue

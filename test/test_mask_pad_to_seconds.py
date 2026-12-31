@@ -1,4 +1,6 @@
+import gc
 import unittest
+import weakref
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -98,3 +100,27 @@ class TestMaskPadToSeconds(unittest.TestCase):
         model.recognize.return_value = "transcript"
         stt._mask_padded(model)
         self.assertFalse(hasattr(model, "_ovos_mask_pad_step"))
+
+    def test_an_evicted_model_is_freed_before_the_next_one_loads(self):
+        """Its last reference frees it: waiting for the garbage collector would put two models in memory."""
+        stt, _ = self._stt(mask_pad_to_seconds=4, max_loaded_models=1)
+        import onnx_asr
+        loaded, alive_at_load = [], []
+
+        def load(*args, **kwargs):
+            alive_at_load.append([ref() is not None for ref in loaded])
+            adapter = FakeAdapter()
+            loaded.append(weakref.ref(adapter))
+            return adapter
+
+        onnx_asr.load_model = MagicMock(side_effect=load)
+        if gc.isenabled():
+            self.addCleanup(gc.enable)
+        gc.disable()
+        model = stt.get_model("first-model")[0]
+        stt._mask_padded(model)
+        self.assertEqual(model.recognize(np.zeros(16000, dtype=np.float32)), "transcript")
+        self.assertEqual(model.batches[0][0].shape, (1, 64000))
+        del model
+        stt.get_model("second-model")
+        self.assertEqual(alive_at_load, [[], [False]])

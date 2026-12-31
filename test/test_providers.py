@@ -6,7 +6,7 @@ only exercise the plugin's config -> providers wiring and what gets passed to
 """
 import sys
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 # stub the heavy backend before importing the plugin; setdefault returns the
 # already-installed stub when another test module got there first, so we always
@@ -89,6 +89,38 @@ class TestProviders(unittest.TestCase):
     def test_provider_options_without_providers_do_nothing(self):
         plugin, _ = _make({"model": "m",
                            "provider_options": {"CUDAExecutionProvider": {"device_id": 0}}})
+        self.assertIsNone(plugin._get_providers())
+
+    def test_options_that_are_not_a_map_are_reported_and_ignored(self):
+        cuda = "CUDAExecutionProvider"
+        for config in ({"use_cuda": True, "provider_options": {cuda: "HEURISTIC"}},
+                       {"providers": [[cuda, "HEURISTIC"], "CPUExecutionProvider"]}):
+            with self.subTest(config=config), patch("ovos_stt_plugin_onnxasr.LOG") as log:
+                plugin, _ = _make({"model": "m", **config})
+                log.error.reset_mock()
+                self.assertEqual(plugin._get_providers(), [cuda, "CPUExecutionProvider"])
+                log.error.assert_called_once()
+                message = log.error.call_args.args[0]
+                self.assertIn(cuda, message)
+                self.assertIn("'HEURISTIC'", message)
+
+    def test_invalid_inline_options_leave_the_configured_ones(self):
+        plugin, _ = _make({"model": "m",
+                           "providers": [["CUDAExecutionProvider", "HEURISTIC"]],
+                           "provider_options": {"CUDAExecutionProvider": {"device_id": 1}}})
+        self.assertEqual(plugin._get_providers(), [("CUDAExecutionProvider", {"device_id": "1"})])
+
+    def test_an_entry_without_a_provider_name_is_reported_and_skipped(self):
+        for entry in ([], None, "", [None, {}], {"CUDAExecutionProvider": {}}):
+            with self.subTest(entry=entry), patch("ovos_stt_plugin_onnxasr.LOG") as log:
+                plugin, _ = _make({"model": "m", "providers": [entry, "CPUExecutionProvider"]})
+                log.error.reset_mock()
+                self.assertEqual(plugin._get_providers(), ["CPUExecutionProvider"])
+                log.error.assert_called_once()
+                self.assertIn(repr(entry), log.error.call_args.args[0])
+
+    def test_only_unusable_entries_leave_the_default(self):
+        plugin, _ = _make({"model": "m", "providers": [[]]})
         self.assertIsNone(plugin._get_providers())
 
 
